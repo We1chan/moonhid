@@ -270,7 +270,8 @@ test "declarations allow negative Maximum before negative Minimum and still reje
   assert_eq(layout.fields[0].physical_min, Some(-100L))
   assert_eq(layout.fields[0].physical_max, Some(-10L))
 
-  // A negative Maximum without a negative Minimum before a Data Main item is still rejected.
+  // A negative Maximum without a negative Minimum, an unsigned > 2^31-1 Maximum
+  // followed by a negative Minimum, or a dangling negative Maximum is rejected.
   for
     (text, offset, path) in [
       (
@@ -280,6 +281,13 @@ test "declarations allow negative Maximum before negative Minimum and still reje
       (
         "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"physical_minimum\":10},{\"physical_maximum\":-10},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
         3, "$.items[3].physical_maximum",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"logical_maximum\":3000000000},{\"logical_minimum\":-2000000000},{\"report_size\":32},{\"report_count\":1},{\"input\":2}]}",
+        2, "$.items[2].logical_maximum",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"logical_maximum\":-1}]}", 0, "$.items[0].logical_maximum",
       ),
     ] {
     match @moonhid.descriptor_from_declaration(text) {
