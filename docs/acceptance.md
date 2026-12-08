@@ -1,17 +1,18 @@
 # 验收说明与复现步骤
 
 MoonHID 是以 MoonBit 为核心的通用 HID 描述符生成、报告编解码和字段访问工具库。
-从 GitHub 的 `main` 分支复现当前源码验收。Mooncakes 发布版 **0.6.3** 由同一套 RC1 工具链从当前源码发布，可在独立模块中安装。
+从 GitHub 的 `main` 分支复现当前源码验收。Mooncakes 发布版 **0.6.4** 由同一套 RC1 工具链从当前源码发布，可在独立模块中安装。
 
 ```sh
-moon add We1chan/moonhid@0.6.3
+moon add We1chan/moonhid@0.6.4
 ```
 
 0.6.0 加入网页字段编辑、四场景入口、结构化声明、批量重放、纯帧转换和本页验收脚本；
 0.6.1 修复 Windows 默认换行下的验收测试并更新文档，库接口不变。
 0.6.2 补齐 TinyUSB 模板与测试数据的版本、版权和 MIT 许可，并随发布包分发第三方声明。
 0.6.3 改用 MoonBit 1.0.0-rc1 构建和发布，库接口不变；验收脚本在 Windows 未检测到 MSVC 时跳过 native 步骤并说明原因。
-安装与交付复核步骤见 [0.6.3 发布记录](release-0.6.3.md)，原生设备收发仍为规划范围。
+0.6.4 修复延迟 `Usage Page`、反转局部区间、`Delimiter` 路由、非最小 `Collection` 宽度、Array 空选择器与多数组 Usage 读写、结构化声明校验、网页检查器标注/元素点击，并迁移 `browser` 包导出声明以兼容 `moonc` 1.0.0-rc2，公开库接口不变。
+安装与交付复核步骤见 [0.6.4 发布记录](release-0.6.4.md)，原生设备收发仍为规划范围。
 
 ## 环境与安装
 
@@ -98,7 +99,7 @@ JSON 报告包含 Git 提交、工作区是否有改动、平台、工具链预�
 2026 年 11 月 27 日，0.6.3 由本页固定的 RC1 从发布标签发布。仓库外全新项目从注册表安装后，wasm、wasm-gc、js 和 native 的 API 测试各通过 14 项，
 73 份源码、配置和许可文件与标签原始字节一致，见 [机器记录](registry-0.6.3-validation.json) 和 [0.6.3 实际交付](release-0.6.3.md#2026-11-27-实际交付验收)。
 2026 年 11 月 27 日，0.6.2 也已用 RC1 从 Mooncakes 独立安装，wasm、wasm-gc、js 和 native 的 API 测试各通过 14 项。
-含 `v0.6.3` 标签的克隆可以在仓库根目录运行以下命令。脚本从注册表安装发布包，运行四后端 API 测试，并和发布标签比对源码、README 与许可声明。
+含 `v0.6.4` 标签的克隆可以在仓库根目录运行以下命令。脚本从注册表安装发布包，运行四后端 API 测试，并和发布标签比对源码、README 与许可声明。
 四后端包括 native，Windows 上需要 MSVC。
 
 ```sh
@@ -135,7 +136,7 @@ encode 输出 `02 00 04 06 00 00 00 00`；decode 返回 JSON v2，Left Shift = 1
 
 - [在线检查器](https://we1chan.github.io/moonhid/)：键盘 → Output → 初始化 → Caps Lock 写 1，报告 `00 → 02`；Num Lock 写 1，变为 `03`。
 - 将原始报告改为 `e0`，Caps Lock 写 1 得到 `e2`；写 2 显示 `value_range`，原报告保持不变。导出 HEX 包含完整报告字节。
-- [GitHub Release](https://github.com/We1chan/moonhid/releases/tag/v0.6.3) 提供对应离线包；也可执行
+- [GitHub Release](https://github.com/We1chan/moonhid/releases/tag/v0.6.4) 提供对应离线包；也可执行
   `node scripts/build-web.mjs`、`node scripts/package-inspector.mjs`，然后在生成目录运行 `node scripts/serve-offline.mjs`。
   离线包运行仅需 Node.js，Windows 可双击 `start-inspector.cmd`。
 
@@ -152,8 +153,8 @@ encode 输出 `02 00 04 06 00 00 00 00`；decode 返回 JSON v2，Left Shift = 1
 | 4. README 可复现 | README 说明目标、安装、API 示例和运行方式；本页给出安装与一键验收 | [README](../README.md)、[环境与安装](#环境与安装)、[一键验收](#一键验收) |
 | 5. 持续集成 | 四后端执行无警告检查、构建、测试，另含格式、公开接口、CLI、网页、hid-tools 对照、Windows CRLF 快速验收和 MSVC 完整验收 | [CI 配置](../.github/workflows/ci.yml)、[Windows 配置](../.github/workflows/windows.yml)、[运行记录](https://github.com/We1chan/moonhid/actions) |
 | 6. 可运行示例 | 样例解码、四场景入口、文件 CLI 演示链和网页检查器 | [四场景演示](#四场景演示)、[文件 CLI 演示链](#文件-cli-演示链)、[示例数据](https://github.com/We1chan/moonhid/tree/main/examples) |
-| 7. 完整测试 | 123 个 MoonBit 测试在四后端运行，另有 CLI、bridge、离线包、Chrome DOM 与 hid-tools 独立对照 | [完整报告案例](report-cases.md)、[模糊测试](fuzz-validation.md)、[脚本](../scripts/acceptance.mjs) |
-| 8. 发布到 mooncakes.io | 当前发布版 0.6.3 用 RC1 发布，在仓库外独立安装后四后端 API 测试各 14/14 | [Mooncakes 0.6.3](https://mooncakes.io/docs/We1chan/moonhid@0.6.3)、[安装复测](#mooncakes-安装复测) |
+| 7. 完整测试 | 131 个 MoonBit 测试在四后端运行，另有 CLI、bridge、离线包、Chrome DOM 与 hid-tools 独立对照 | [完整报告案例](report-cases.md)、[模糊测试](fuzz-validation.md)、[脚本](../scripts/acceptance.mjs) |
+| 8. 发布到 mooncakes.io | 当前发布版 0.6.4 用 RC1 从当前源码发布，在仓库外独立安装并运行四后端 API 测试 | [Mooncakes 0.6.4](https://mooncakes.io/docs/We1chan/moonhid@0.6.4)、[安装复测](#mooncakes-安装复测) |
 | 9. OSI 许可证 | Apache-2.0，公开协议独立实现；TinyUSB 0.21.0 派生的 `consumer` / `vendor` 模板及测试数据随附 MIT 许可全文与版权声明，实机数据注明采集来源；`check-notices.mjs` 在 CI 中检查声明完整 | [LICENSE](../LICENSE)、[NOTICE](../NOTICE)、[第三方材料声明](../THIRD_PARTY_NOTICES.md)、[真实来源](real-devices.md) |
 
 AI 工具的分工、质量控制和纠错记录见 [AI 协作说明](ai-collaboration.md)。
