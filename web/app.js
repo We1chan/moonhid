@@ -281,33 +281,82 @@ function fieldFlags(field) {
 }
 
 // ---------- Descriptor items ----------
-// Mirrors layout.mbt: maxima read unsigned unless the matching minimum is negative.
+// Mirrors layout.mbt: maxima read unsigned unless the matching minimum is negative,
+// and non-extended Local Usages inherit a later Usage Page before their Main item.
 function annotate(descriptor) {
   const bytes = descriptor.descriptor_hex ? descriptor.descriptor_hex.split(' ') : [];
   const fieldByOffset = new Map(descriptor.layout.fields.map((field, index) => [field.descriptor_offset, index]));
-  let global = { page: 0, logicalMin: 0, physicalMin: null };
+  let global = { page: 0, logicalMin: 0, physicalMin: null, logicalMaxItem: null, physicalMaxItem: null };
   const stack = [];
+  const pendingUsages = [];
+  let rangeMin = null;
+  let rangeMax = null;
   let depth = 0;
+  const setUsageLabel = (row, page, id) => {
+    const u = { page, id };
+    row.value = usageName(u);
+    row.title = usageCode(u);
+  };
+  const pushUsageRange = (minEntry, maxEntry) => {
+    const rangeExtended = minEntry.extended && maxEntry.extended;
+    const rangePage = rangeExtended ? maxEntry.page : global.page;
+    if (!minEntry.extended && minEntry.page !== rangePage) setUsageLabel(minEntry.row, rangePage, minEntry.id);
+    if (!maxEntry.extended && maxEntry.page !== rangePage) setUsageLabel(maxEntry.row, rangePage, maxEntry.id);
+    pendingUsages.push({
+      extended: rangeExtended,
+      page: rangePage,
+      targets: [
+        { row: minEntry.row, id: minEntry.id, extended: minEntry.extended },
+        { row: maxEntry.row, id: maxEntry.id, extended: maxEntry.extended },
+      ],
+    });
+  };
   const items = descriptor.items.map((item, index) => {
     const end = index + 1 < descriptor.items.length ? descriptor.items[index + 1].offset : descriptor.byte_length;
     const data = item.data_hex ? item.data_hex.replace(/\s+/g, '').match(/../g).map(b => parseInt(b, 16)) : [];
     const unsigned = data.reduce((sum, byte, n) => sum + byte * 2 ** (8 * n), 0);
     const signed = data.length && data.at(-1) & 0x80 ? unsigned - 2 ** (8 * data.length) : unsigned;
-    const usage = () => data.length === 4 ? { page: unsigned >>> 16, id: unsigned & 0xffff } : { page: global.page, id: unsigned };
+    const extended = data.length === 4;
+    const usage = () => extended ? { page: unsigned >>> 16, id: unsigned & 0xffff } : { page: global.page, id: unsigned };
     let name, value = null, title = null, rowDepth = depth;
     if (item.is_long) name = 'Long Item';
     else if (item.type_code === 0) {
+      for (let i = pendingUsages.length - 1; i >= 0; i--) {
+        const entry = pendingUsages[i];
+        if (entry.extended) continue;
+        if (entry.page === global.page) break;
+        entry.page = global.page;
+        for (const target of entry.targets) if (!target.extended) setUsageLabel(target.row, global.page, target.id);
+      }
+      pendingUsages.length = 0;
+      rangeMin = null;
+      rangeMax = null;
       name = mainTags[item.tag] ?? `Main ${item.tag}`;
-      if (item.tag === 8 || item.tag === 9 || item.tag === 11) value = mainFlagNames(item.tag, unsigned).join(', ');
-      else if (item.tag === 10) { value = collectionTypes[unsigned] ?? (unsigned >= 0x80 ? `Vendor 0x${hex(unsigned)}` : `Reserved 0x${hex(unsigned)}`); depth++; }
+      if (item.tag === 8 || item.tag === 9 || item.tag === 11) {
+        value = mainFlagNames(item.tag, unsigned).join(', ');
+        if (!(unsigned & 257)) {
+          if (global.logicalMaxItem) global.logicalMaxItem.resolved = true;
+          if (global.physicalMaxItem) global.physicalMaxItem.resolved = true;
+        }
+      } else if (item.tag === 10) { value = collectionTypes[unsigned] ?? (unsigned >= 0x80 ? `Vendor 0x${hex(unsigned)}` : `Reserved 0x${hex(unsigned)}`); depth++; }
       else if (item.tag === 12) rowDepth = depth = Math.max(0, depth - 1);
     } else if (item.type_code === 1) {
       name = globalTags[item.tag] ?? `Global ${item.tag}`;
       switch (item.tag) {
         case 0: global.page = unsigned; value = pageName(unsigned); title = `0x${hex(unsigned, 4)}`; break;
-        case 1: global.logicalMin = signed; value = signed; break;
+        case 1:
+          global.logicalMin = signed; value = signed;
+          if (global.logicalMaxItem && !global.logicalMaxItem.resolved) {
+            global.logicalMaxItem.row.value = global.logicalMin < 0 ? global.logicalMaxItem.signed : global.logicalMaxItem.unsigned;
+          }
+          break;
         case 2: value = global.logicalMin < 0 ? signed : unsigned; break;
-        case 3: global.physicalMin = signed; value = signed; break;
+        case 3:
+          global.physicalMin = signed; value = signed;
+          if (global.physicalMaxItem && !global.physicalMaxItem.resolved) {
+            global.physicalMaxItem.row.value = global.physicalMin < 0 ? global.physicalMaxItem.signed : global.physicalMaxItem.unsigned;
+          }
+          break;
         case 4: value = global.physicalMin !== null && global.physicalMin < 0 ? signed : unsigned; break;
         case 5: value = unsigned <= 15 ? (unsigned >= 8 ? unsigned - 16 : unsigned) : signed; break;
         case 6: { const unit = unitFromRaw(unsigned); value = `${systemName(unit.system)} · ${unitText(unit)}`; title = `0x${hex(unsigned)}`; break; }
@@ -320,7 +369,27 @@ function annotate(descriptor) {
       if (item.tag <= 2) { const u = usage(); value = usageName(u); title = usageCode(u); }
       else value = unsigned;
     } else name = `Reserved ${item.tag}`;
-    return { ...item, index, end, bytes: bytes.slice(item.offset, end).join(' '), depth: rowDepth, type: item.is_long ? 'reserved' : typeNames[item.type_code], name, value, title, field: fieldByOffset.get(item.offset) };
+    const row = { ...item, index, end, bytes: bytes.slice(item.offset, end).join(' '), depth: rowDepth, type: item.is_long ? 'reserved' : typeNames[item.type_code], name, value, title, field: fieldByOffset.get(item.offset) };
+    if (!item.is_long && item.type_code === 1) {
+      if (item.tag === 2) global.logicalMaxItem = { row, unsigned, signed, resolved: false };
+      else if (item.tag === 4) global.physicalMaxItem = { row, unsigned, signed, resolved: false };
+    } else if (!item.is_long && item.type_code === 2) {
+      if (item.tag === 0) {
+        const u = usage();
+        pendingUsages.push({ extended, page: u.page, targets: [{ row, id: u.id, extended }] });
+      } else if (item.tag === 1) {
+        const u = usage();
+        const entry = { extended, page: u.page, id: u.id, row };
+        if (rangeMax) { pushUsageRange(entry, rangeMax); rangeMax = null; }
+        else rangeMin = entry;
+      } else if (item.tag === 2) {
+        const u = usage();
+        const entry = { extended, page: u.page, id: u.id, row };
+        if (rangeMin) { pushUsageRange(rangeMin, entry); rangeMin = null; }
+        else rangeMax = entry;
+      }
+    }
+    return row;
   });
   return { items, itemByOffset: new Map(items.map(item => [item.offset, item.index])) };
 }
@@ -840,8 +909,8 @@ function renderBitmap() {
           const picked = !pad && !(field.flags & 2) ? decoded.get(`${index}:${element}`)?.usage : null;
           segments.push(h('button', {
             type: 'button', class: `seg ${pad ? 'pad' : colorClass(index)}${index === state.selected ? ' on' : ''}`, style: `--span:${span}`,
-            dataset: { field: index }, title: `字段 #${index}${field.count > 1 ? `[${element}]` : ''} · ${full} · ${bits}`,
-            onclick: () => selectField(index),
+            dataset: pad ? { field: index } : { field: index, element }, title: `字段 #${index}${field.count > 1 ? `[${element}]` : ''} · ${full} · ${bits}`,
+            onclick: () => selectField(index, pad ? {} : { element }),
           }, h('span', { class: 'seg-label' }, label, part, picked ? h('small', null, `→ ${usageName(picked)}`) : null), digits(value, hi, lo)));
         }
         hi = lo - 1;

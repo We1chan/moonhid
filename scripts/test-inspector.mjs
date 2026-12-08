@@ -434,6 +434,17 @@ try {
     await setText('descriptor', `05 01 09 30 15 00 25 01 75 01 95 01 ${unit} 81 02`);
     assert.equal((await text('field-detail')).includes(label), true, label);
   }
+  // Item annotations match late Usage Page and Logical Maximum declared before negative Logical Minimum.
+  await setText('descriptor', '09 06 05 01 a1 01 19 e0 29 e7 05 07 15 00 25 01 75 01 95 08 81 02 95 01 75 08 81 01 95 05 75 01 19 01 29 05 05 08 91 02 95 01 75 03 91 01 95 06 75 08 15 00 25 65 19 00 29 65 05 07 81 00 c0');
+  assert.match(await text('items'), /Keyboard/);
+  assert.match(await text('items'), /Left Ctrl/);
+  assert.match(await text('items'), /No Event/);
+  await setText('descriptor', '05 01 09 30 25 ff 15 80 75 08 95 01 81 02');
+  assert.equal(await evaluate(`[...document.querySelectorAll('#items .item')].find(item => item.querySelector('.item-name')?.textContent === 'Logical Maximum')?.querySelector('.item-value')?.textContent`), '-1');
+  // Clicking an element segment in the bitmap selects that exact element in the field editor.
+  await evaluate(`document.querySelector('[data-fixture="keyboard"]').click(); [...document.querySelectorAll('#reports button')].find(button => button.querySelector('strong').textContent === 'Output').click(); document.getElementById('initialize-report').click()`);
+  await evaluate(`document.querySelector('#bitmap button[data-field="3"][data-element="1"]').click()`);
+  assert.equal(await evaluate('document.getElementById("field-element").value'), '1');
   // Successful compilation with a Warning remains usable and can be located.
   await evaluate(`document.querySelector('.lesson-panel').open = true; document.getElementById('lesson-before').click()`);
   assert.match(await text('descriptor-status'), /已解析.*1 条需核对/);
