@@ -222,3 +222,81 @@ test "declarations name Buffered Bytes and preserve the full stream" {
   assert_eq(report.values.length(), 0)
   assert_eq(report.buffered_values[0].bytes, b"\x00\xff\x01\x80")
 }
+
+///|
+test "declarations reject unit_exponent truncation and signed logical_range overflow" {
+  for
+    (text, offset, path) in [
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"unit_exponent\":4294967295},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
+        2, "$.items[2].unit_exponent",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"unit_exponent\":4294967288},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
+        2, "$.items[2].unit_exponent",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"logical_range\":[-128,128],\"size\":1},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
+        2, "$.items[2].logical_range[1]",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"logical_range\":[128,255],\"size\":1},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
+        2, "$.items[2].logical_range[0]",
+      ),
+    ] {
+    match @moonhid.descriptor_from_declaration(text) {
+      Err(error) => {
+        assert_eq(error.code, "declaration_value")
+        assert_eq(error.offset, offset)
+        assert_true(error.message.contains(path))
+      }
+      Ok(_) => fail("Declaration should fail: \{text}")
+    }
+  }
+}
+
+///|
+test "declarations allow negative Maximum before negative Minimum and still reject mismatched signs" {
+  let reversed =
+    #|{"version":1,"items":[{"usage_page":1},{"usage":48},{"logical_maximum":-1},{"logical_minimum":-10},
+    #|{"physical_maximum":-10},{"physical_minimum":-100},{"report_size":8},{"report_count":1},{"input":2}]}
+  let bytes = declaration_bytes(reversed)
+  let layout = match @moonhid.compile_descriptor(bytes) {
+    Ok(layout) => layout
+    Err(error) => fail(error.code)
+  }
+  assert_eq(layout.fields[0].logical_min, -10L)
+  assert_eq(layout.fields[0].logical_max, -1L)
+  assert_eq(layout.fields[0].physical_min, Some(-100L))
+  assert_eq(layout.fields[0].physical_max, Some(-10L))
+
+  // A negative Maximum without a negative Minimum, an unsigned > 2^31-1 Maximum
+  // followed by a negative Minimum, or a dangling negative Maximum is rejected.
+  for
+    (text, offset, path) in [
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"logical_minimum\":0},{\"logical_maximum\":-1},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
+        3, "$.items[3].logical_maximum",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"physical_minimum\":10},{\"physical_maximum\":-10},{\"report_size\":8},{\"report_count\":1},{\"input\":2}]}",
+        3, "$.items[3].physical_maximum",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"usage_page\":1},{\"usage\":48},{\"logical_maximum\":3000000000},{\"logical_minimum\":-2000000000},{\"report_size\":32},{\"report_count\":1},{\"input\":2}]}",
+        2, "$.items[2].logical_maximum",
+      ),
+      (
+        "{\"version\":1,\"items\":[{\"logical_maximum\":-1}]}", 0, "$.items[0].logical_maximum",
+      ),
+    ] {
+    match @moonhid.descriptor_from_declaration(text) {
+      Err(error) => {
+        assert_eq(error.code, "declaration_value")
+        assert_eq(error.offset, offset)
+        assert_true(error.message.contains(path))
+      }
+      Ok(_) => fail("Declaration should fail: \{text}")
+    }
+  }
+}

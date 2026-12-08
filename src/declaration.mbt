@@ -29,15 +29,69 @@ let declaration_tags : Array[(String, Int32, Int32)] = [
 ]
 
 ///|
+priv struct DeclarationPendingMax {
+  index : Int32
+  path : String
+  value : Int64
+  mut used : Bool
+}
+
+///|
+priv struct DeclarationSaved {
+  logical_min : Int64
+  physical_min : Int64
+  pending_logical_max : DeclarationPendingMax?
+  pending_physical_max : DeclarationPendingMax?
+}
+
+///|
 priv struct DeclarationContext {
   builder : DescriptorBuilder
   sources : Array[(Int32, Int32, String)]
-  saved : Array[(Int64, Int64)]
+  saved : Array[DeclarationSaved]
   mut logical_min : Int64
   mut physical_min : Int64
+  mut pending_logical_max : DeclarationPendingMax?
+  mut pending_physical_max : DeclarationPendingMax?
   mut count : Int32
   mut active : Int32
   mut error : Diagnostic?
+}
+
+///|
+fn DeclarationContext::validate_pending_max(
+  self : DeclarationContext,
+  pending : DeclarationPendingMax?,
+  minimum : Int64,
+  mark_used~ : Bool,
+) -> Unit {
+  if self.error is Some(_) {
+    return
+  }
+  match pending {
+    Some(entry) if mark_used || !entry.used => {
+      if minimum >= 0L && entry.value < 0L {
+        self.active = entry.index
+        self.reject(
+          entry.path,
+          "item_value: A negative Maximum needs a negative Minimum",
+        )
+        return
+      }
+      if minimum < 0L && entry.value > 2147483647L {
+        self.active = entry.index
+        self.reject(
+          entry.path,
+          "item_value: Value exceeds the short item's 32-bit domain",
+        )
+        return
+      }
+      if mark_used {
+        entry.used = true
+      }
+    }
+    _ => ()
+  }
 }
 
 ///|
@@ -197,17 +251,25 @@ fn DeclarationContext::emit(
   } else if empty {
     self.builder.append(type_code, tag, b"") |> ignore
   } else if type_code == 1 && (tag == 2 || tag == 4) {
-    self.builder.maximum_item(
-      tag,
-      if tag == 2 {
-        self.logical_min
-      } else {
-        self.physical_min
-      },
-      value,
-    )
-    |> ignore
+    if value < 0L {
+      self.builder.short_item(1, tag, value, signed=true) |> ignore
+    } else {
+      self.builder.maximum_item(
+        tag,
+        if tag == 2 {
+          self.logical_min
+        } else {
+          self.physical_min
+        },
+        value,
+      )
+      |> ignore
+    }
   } else if type_code == 1 && tag == 5 {
+    if value < -8L || value > 7L {
+      self.reject(path, "unit_exponent: Unit Exponent must be -8..7")
+      return
+    }
     self.builder.unit_exponent(value.to_int()) |> ignore
   } else {
     self.builder.short_item(
@@ -238,21 +300,55 @@ fn DeclarationContext::emit(
       } else {
         self.physical_min = item_signed(item)
       }
+    } else if tag == 2 {
+      self.pending_logical_max = if size is None &&
+        (value < 0L || value > 2147483647L) {
+        Some({ index: self.active, path, value, used: false, })
+      } else {
+        None
+      }
+    } else if tag == 4 {
+      self.pending_physical_max = if size is None &&
+        (value < 0L || value > 2147483647L) {
+        Some({ index: self.active, path, value, used: false, })
+      } else {
+        None
+      }
     } else if tag == 10 {
       if self.saved.length() >= 64 {
         self.reject(path, "Global stack exceeds 64", code="declaration_limit")
       } else {
-        self.saved.push((self.logical_min, self.physical_min))
+        self.saved.push({
+          logical_min: self.logical_min,
+          physical_min: self.physical_min,
+          pending_logical_max: self.pending_logical_max,
+          pending_physical_max: self.pending_physical_max,
+        })
       }
     } else if tag == 11 {
       match self.saved.pop() {
-        Some((logical, physical)) => {
-          self.logical_min = logical
-          self.physical_min = physical
+        Some(saved) => {
+          self.logical_min = saved.logical_min
+          self.physical_min = saved.physical_min
+          self.pending_logical_max = saved.pending_logical_max
+          self.pending_physical_max = saved.pending_physical_max
         }
         None => self.reject(path, "global_stack: Pop without Push")
       }
     }
+  } else if type_code == 0 &&
+    (tag == 8 || tag == 9 || tag == 11) &&
+    (value & 257L) == 0L {
+    self.validate_pending_max(
+      self.pending_logical_max,
+      self.logical_min,
+      mark_used=true,
+    )
+    self.validate_pending_max(
+      self.pending_physical_max,
+      self.physical_min,
+      mark_used=true,
+    )
   }
 }
 
@@ -339,6 +435,22 @@ fn DeclarationContext::visit(
         return
       }
       let type_code = if name == "logical_range" { 1 } else { 2 }
+      if type_code == 1 && size is Some(width) && width > 0 {
+        if !integer_fits(low, width * 8, true) {
+          self.reject(
+            "\{item_path}[0]",
+            "Value does not fit the requested signed raw item size",
+          )
+          return
+        }
+        if !integer_fits(high, width * 8, low < 0L) {
+          self.reject(
+            "\{item_path}[1]",
+            "Value does not fit the requested raw item size",
+          )
+          return
+        }
+      }
       if type_code == 2 && (low < 0L || high > 65535L) {
         self.reject(item_path, "Usage range endpoints must fit 16 bits")
         return
@@ -459,6 +571,8 @@ pub fn descriptor_from_declaration(text : String) -> Result[Bytes, Diagnostic] {
     saved: [],
     logical_min: 0L,
     physical_min: 0L,
+    pending_logical_max: None,
+    pending_physical_max: None,
     count: 0,
     active: 0,
     error: None,
@@ -478,6 +592,16 @@ pub fn descriptor_from_declaration(text : String) -> Result[Bytes, Diagnostic] {
     "$.items",
   )
   context.visit(items, "$.items", 0)
+  context.validate_pending_max(
+    context.pending_logical_max,
+    context.logical_min,
+    mark_used=false,
+  )
+  context.validate_pending_max(
+    context.pending_physical_max,
+    context.physical_min,
+    mark_used=false,
+  )
   if context.error is Some(error) {
     return Err(error)
   }
