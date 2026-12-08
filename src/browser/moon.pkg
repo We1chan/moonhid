@@ -4,17 +4,8 @@ import {
   "moonbitlang/core/string",
 }
 
+pkgtype(kind: "foreign_library")
+
 options(
-  link: {
-    "js": {
-      "exports": [
-        "inspect_descriptor",
-        "decode_wire",
-        "initialize_wire",
-        "write_wire_field",
-        "examples_json",
-      ],
-      "format": "esm",
-    },
-  },
+  link: { "js": { "format": "esm" } },
 )

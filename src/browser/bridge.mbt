@@ -12,6 +12,7 @@ fn failure(stage : String, error : @hid.Diagnostic) -> String {
 ///|
 /// Native JavaScript strings in, versioned JSON strings out. Successful
 /// inspection includes descriptor.lints; Warnings do not make ok=false.
+#export_name("inspect_descriptor")
 pub fn inspect_descriptor(descriptor_hex : String) -> String {
   let bytes = match @hid.parse_hex(descriptor_hex) {
     Ok(bytes) => bytes
@@ -30,6 +31,7 @@ pub fn inspect_descriptor(descriptor_hex : String) -> String {
 }
 
 ///|
+#export_name("decode_wire")
 pub fn decode_wire(
   descriptor_hex : String,
   kind : String,
@@ -96,6 +98,7 @@ fn wire_result(
 
 ///|
 /// Initializes IDs, Null states and Array empty selectors in the MoonBit core.
+#export_name("initialize_wire")
 pub fn initialize_wire(
   descriptor_hex : String,
   kind : String,
@@ -115,6 +118,7 @@ pub fn initialize_wire(
 ///|
 /// Replaces one element, preserving ID, Constant, tail and neighboring bits.
 /// Integers are decimal text; Raw/Buffered Bytes values are strict hex text.
+#export_name("write_wire_field")
 pub fn write_wire_field(
   descriptor_hex : String,
   kind : String,
@@ -165,6 +169,7 @@ pub fn write_wire_field(
 }
 
 ///|
+#export_name("examples_json")
 pub fn examples_json() -> String {
   let result = Json::array(
     @examples.all().map(fixture => {
