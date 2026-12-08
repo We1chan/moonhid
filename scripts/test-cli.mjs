@@ -329,6 +329,24 @@ try {
     assert.equal(replay(generatedPath, 'output', true).status, 0, 'active set is order independent');
     await writeFile(expectPath, JSON.stringify({ active: [usage(8, 1)] }));
     assert.equal(replay(generatedPath, 'output', true).status, 3, 'unexpected active controls fail');
+    // Valid keyboard descriptor with Usage Page declared after Usage Min/Max (HID 1.11 §6.2.2.8).
+    const lateKeyboard = join(scratch, 'keyboard-late-usage-page.hex');
+    await writeFile(lateKeyboard, '09 06 05 01 a1 01 19 e0 29 e7 05 07 15 00 25 01 75 01 95 08 81 02 95 01 75 08 81 01 95 05 75 01 19 01 29 05 05 08 91 02 95 01 75 03 91 01 95 06 75 08 15 00 25 65 19 00 29 65 05 07 81 00 c0');
+    await writeFile(framesPath, '02 00 04 06 00 00 00 00\n00 00 00 00 00 00 00 00\n');
+    await writeFile(expectPath, [
+      { active: [usage(7, 0xe1), usage(7, 4), usage(7, 6)] },
+      { active: [] },
+    ].map(JSON.stringify).join('\n'));
+    const lateKeyboardReplay = replay(lateKeyboard, 'input', true);
+    assert.equal(lateKeyboardReplay.status, 0, lateKeyboardReplay.stderr);
+    assert.equal(lateKeyboardReplay.stderr, '');
+    assert.deepEqual(rows(lateKeyboardReplay).map(r => r.matched), [true, true]);
+    assert.deepEqual(rows(lateKeyboardReplay)[0].decoded.values[8].usage, usage(7, 4));
+    await writeFile(framesPath, '02 00 04 00 00 00 00 00\n');
+    await writeFile(expectPath, JSON.stringify({ active: [usage(7, 0xe1), usage(7, 4), usage(7, 6)] }));
+    const lateKeyboardMissing = replay(lateKeyboard, 'input', true);
+    assert.equal(lateKeyboardMissing.status, 3, lateKeyboardMissing.stderr);
+    assert.match(lateKeyboardMissing.stderr, /^replay_mismatch line 1: active: missing Usage 7:6\n$/);
     await writeFile(framesPath, '05 4d 4f 4f 4e\n');
     await writeFile(expectPath, JSON.stringify({ values: [usage(0xff00, 4, { hex: '4d4f4f4e' })] }));
     const feature = replay(bufferedPath, 'feature', true);

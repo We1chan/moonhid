@@ -232,13 +232,106 @@ priv struct GlobalState {
 }
 
 ///|
-fn usage_value(item : Item, page : Int32) -> Usage {
+priv struct LocalUsage {
+  explicit_page : Int32?
+  id : Int32
+}
+
+///|
+priv struct LocalUsageEntry {
+  branch : Int32
+  index : Int32
+  extended : Bool
+  required_page : Int32?
+  offset : Int32
+}
+
+///|
+fn local_usage(item : Item) -> LocalUsage {
   let value = item_unsigned(item)
   if item.data.length() == 4 {
-    { page: (value >> 16).to_int(), id: (value & 65535L).to_int(), }
+    {
+      explicit_page: Some((value >> 16).to_int()),
+      id: (value & 65535L).to_int(),
+    }
   } else {
-    { page, id: value.to_int(), }
+    { explicit_page: None, id: value.to_int(), }
   }
+}
+
+///|
+// HID 1.11 §6.2.2.8: when encountering a Main item, concatenate the last
+// declared Usage Page onto trailing non-extended Local usages that have not
+// already bound to it, keeping earlier pages in multi-page Main items and all
+// explicit 4-byte extended usages intact.
+fn concatenate_last_usage_page(
+  page : Int32,
+  locals : Array[UsageSpan],
+  alternate_usages : Array[Array[UsageSpan]],
+  entries : Array[LocalUsageEntry],
+) -> Result[Unit, Diagnostic] {
+  for i = entries.length() - 1; i >= 0; i = i - 1 {
+    let entry = entries[i]
+    if entry.extended {
+      continue
+    }
+    let target = if entry.branch > 0 {
+      alternate_usages[entry.branch - 1]
+    } else {
+      locals
+    }
+    let span = target[entry.index]
+    if span.page == page {
+      break
+    }
+    target[entry.index] = { ..span, page, }
+  }
+  for entry in entries {
+    if entry.required_page is Some(required) {
+      let target = if entry.branch > 0 {
+        alternate_usages[entry.branch - 1]
+      } else {
+        locals
+      }
+      if target[entry.index].page != required {
+        return Err(
+          diagnostic(entry.offset, "usage_range", "Invalid usage range"),
+        )
+      }
+    }
+  }
+  Ok(())
+}
+
+///|
+fn push_usage_range(
+  offset : Int32,
+  minimum : LocalUsage,
+  maximum : LocalUsage,
+  global_page : Int32,
+  branch : Int32,
+  usage_locals : Array[UsageSpan],
+  usage_entries : Array[LocalUsageEntry],
+) -> Result[Unit, Diagnostic] {
+  let (page, extended, required_page) = match
+    (minimum.explicit_page, maximum.explicit_page) {
+    (Some(min_page), Some(max_page)) => {
+      if min_page != max_page {
+        return Err(diagnostic(offset, "usage_range", "Invalid usage range"))
+      }
+      (max_page, true, None)
+    }
+    (Some(min_page), None) => (global_page, false, Some(min_page))
+    (None, Some(max_page)) => (global_page, false, Some(max_page))
+    (None, None) => (global_page, false, None)
+  }
+  if minimum.id > maximum.id {
+    return Err(diagnostic(offset, "usage_range", "Invalid usage range"))
+  }
+  let index = usage_locals.length()
+  usage_locals.push({ page, min: minimum.id, max: maximum.id, })
+  usage_entries.push({ branch, index, extended, required_page, offset, })
+  Ok(())
 }
 
 ///|
@@ -268,14 +361,18 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
     report_id: 0,
   }
   let locals : Array[UsageSpan] = []
-  let mut range_min : Usage? = None
+  let usage_entries : Array[LocalUsageEntry] = []
+  let mut range_min : LocalUsage? = None
+  let mut range_max : LocalUsage? = None
   let alternate_usages : Array[Array[UsageSpan]] = []
   let mut delimiter_open = false
   let mut delimiter_branch = 0
   let strings : Array[IndexSpan] = []
   let designators : Array[IndexSpan] = []
   let mut string_min : Int64? = None
+  let mut string_max : Int64? = None
   let mut designator_min : Int64? = None
+  let mut designator_max : Int64? = None
   let mut has_report_ids = false
   let stack : Array[GlobalState] = []
   for item in items {
@@ -417,46 +514,84 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
           )
       }
     } else if item.type_code == 2 {
-      let usage = usage_value(item, global.page)
-      let usage_locals = if delimiter_branch > 1 {
-        alternate_usages[delimiter_branch - 2]
+      let usage = local_usage(item)
+      let branch = if delimiter_open && delimiter_branch > 1 {
+        delimiter_branch - 1
+      } else {
+        0
+      }
+      let usage_locals = if branch > 0 {
+        alternate_usages[branch - 1]
       } else {
         locals
       }
       match item.tag {
-        0 =>
-          usage_locals.push({ page: usage.page, min: usage.id, max: usage.id, })
+        0 => {
+          let (page, extended) = match usage.explicit_page {
+            Some(page) => (page, true)
+            None => (global.page, false)
+          }
+          let index = usage_locals.length()
+          usage_locals.push({ page, min: usage.id, max: usage.id, })
+          usage_entries.push({
+            branch,
+            index,
+            extended,
+            required_page: None,
+            offset: item.offset,
+          })
+        }
         1 => {
           if range_min is Some(_) {
             return Err(
               diagnostic(item.offset, "usage_range", "Nested Usage Minimum"),
             )
           }
-          range_min = Some(usage)
+          match range_max {
+            Some(maximum) => {
+              match
+                push_usage_range(
+                  item.offset,
+                  usage,
+                  maximum,
+                  global.page,
+                  branch,
+                  usage_locals,
+                  usage_entries,
+                ) {
+                Ok(_) => ()
+                Err(error) => return Err(error)
+              }
+              range_max = None
+            }
+            None => range_min = Some(usage)
+          }
         }
         2 => {
-          let minimum = match range_min {
-            Some(minimum) => minimum
-            None =>
-              return Err(
-                diagnostic(
-                  item.offset,
-                  "usage_range",
-                  "Usage Maximum has no minimum",
-                ),
-              )
-          }
-          if minimum.page != usage.page || minimum.id > usage.id {
+          if range_max is Some(_) {
             return Err(
-              diagnostic(item.offset, "usage_range", "Invalid usage range"),
+              diagnostic(item.offset, "usage_range", "Nested Usage Maximum"),
             )
           }
-          usage_locals.push({
-            page: usage.page,
-            min: minimum.id,
-            max: usage.id,
-          })
-          range_min = None
+          match range_min {
+            Some(minimum) => {
+              match
+                push_usage_range(
+                  item.offset,
+                  minimum,
+                  usage,
+                  global.page,
+                  branch,
+                  usage_locals,
+                  usage_entries,
+                ) {
+                Ok(_) => ()
+                Err(error) => return Err(error)
+              }
+              range_min = None
+            }
+            None => range_max = Some(usage)
+          }
         }
         3 => designators.push({ min: value, max: value, })
         4 => {
@@ -469,31 +604,49 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
               ),
             )
           }
-          designator_min = Some(value)
+          match designator_max {
+            Some(maximum) => {
+              if value > maximum {
+                return Err(
+                  diagnostic(
+                    item.offset,
+                    "local_range",
+                    "Reversed Designator range",
+                  ),
+                )
+              }
+              designators.push({ min: value, max: maximum, })
+              designator_max = None
+            }
+            None => designator_min = Some(value)
+          }
         }
         5 => {
-          let minimum = match designator_min {
-            Some(n) => n
-            None =>
-              return Err(
-                diagnostic(
-                  item.offset,
-                  "local_range",
-                  "Designator Maximum has no minimum",
-                ),
-              )
-          }
-          if minimum > value {
+          if designator_max is Some(_) {
             return Err(
               diagnostic(
                 item.offset,
                 "local_range",
-                "Reversed Designator range",
+                "Nested Designator Maximum",
               ),
             )
           }
-          designators.push({ min: minimum, max: value, })
-          designator_min = None
+          match designator_min {
+            Some(minimum) => {
+              if minimum > value {
+                return Err(
+                  diagnostic(
+                    item.offset,
+                    "local_range",
+                    "Reversed Designator range",
+                  ),
+                )
+              }
+              designators.push({ min: minimum, max: value, })
+              designator_min = None
+            }
+            None => designator_max = Some(value)
+          }
         }
         7 => strings.push({ min: value, max: value, })
         8 => {
@@ -502,30 +655,48 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
               diagnostic(item.offset, "local_range", "Nested String Minimum"),
             )
           }
-          string_min = Some(value)
+          match string_max {
+            Some(maximum) => {
+              if value > maximum {
+                return Err(
+                  diagnostic(
+                    item.offset,
+                    "local_range",
+                    "Reversed String range",
+                  ),
+                )
+              }
+              strings.push({ min: value, max: maximum, })
+              string_max = None
+            }
+            None => string_min = Some(value)
+          }
         }
         9 => {
-          let minimum = match string_min {
-            Some(n) => n
-            None =>
-              return Err(
-                diagnostic(
-                  item.offset,
-                  "local_range",
-                  "String Maximum has no minimum",
-                ),
-              )
-          }
-          if minimum > value {
+          if string_max is Some(_) {
             return Err(
-              diagnostic(item.offset, "local_range", "Reversed String range"),
+              diagnostic(item.offset, "local_range", "Nested String Maximum"),
             )
           }
-          strings.push({ min: minimum, max: value, })
-          string_min = None
+          match string_min {
+            Some(minimum) => {
+              if minimum > value {
+                return Err(
+                  diagnostic(
+                    item.offset,
+                    "local_range",
+                    "Reversed String range",
+                  ),
+                )
+              }
+              strings.push({ min: minimum, max: value, })
+              string_min = None
+            }
+            None => string_max = Some(value)
+          }
         }
         10 => {
-          if range_min is Some(_) {
+          if range_min is Some(_) || range_max is Some(_) {
             return Err(
               diagnostic(
                 item.offset,
@@ -595,12 +766,15 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
           ),
         )
       }
-      if range_min is Some(_) {
+      if range_min is Some(_) || range_max is Some(_) {
         return Err(
           diagnostic(item.offset, "usage_range", "Unclosed usage range"),
         )
       }
-      if string_min is Some(_) || designator_min is Some(_) {
+      if string_min is Some(_) ||
+        string_max is Some(_) ||
+        designator_min is Some(_) ||
+        designator_max is Some(_) {
         return Err(
           diagnostic(
             item.offset,
@@ -609,9 +783,19 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
           ),
         )
       }
+      match
+        concatenate_last_usage_page(
+          global.page,
+          locals,
+          alternate_usages,
+          usage_entries,
+        ) {
+        Ok(_) => ()
+        Err(error) => return Err(error)
+      }
       match item.tag {
         10 => {
-          if item.data.length() > 1 ||
+          if value > 255L ||
             collection_stack.length() >= 64 ||
             collections.length() >= 4096 {
             return Err(
@@ -636,7 +820,16 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
           collection_stack.push(index)
         }
         12 => {
-          if !item.data.is_empty() || collection_stack.is_empty() {
+          if !item.data.is_empty() {
+            return Err(
+              diagnostic(
+                item.offset,
+                "collection",
+                "End Collection cannot have a payload",
+              ),
+            )
+          }
+          if collection_stack.is_empty() {
             return Err(
               diagnostic(item.offset, "collection", "Unmatched End Collection"),
             )
@@ -786,6 +979,7 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
           )
       }
       locals.clear() // HID local state applies only to the next Main item.
+      usage_entries.clear()
       strings.clear()
       designators.clear()
       alternate_usages.clear()
@@ -811,10 +1005,24 @@ pub fn compile_descriptor(bytes : Bytes) -> Result[Layout, Diagnostic] {
       ),
     )
   }
-  if range_min is Some(_) ||
-    !locals.is_empty() ||
-    string_min is Some(_) ||
+  if range_min is Some(_) || range_max is Some(_) {
+    return Err(
+      diagnostic(bytes.length(), "usage_range", "Unclosed usage range"),
+    )
+  }
+  if string_min is Some(_) ||
+    string_max is Some(_) ||
     designator_min is Some(_) ||
+    designator_max is Some(_) {
+    return Err(
+      diagnostic(
+        bytes.length(),
+        "local_range",
+        "Unclosed String or Designator range",
+      ),
+    )
+  }
+  if !locals.is_empty() ||
     !strings.is_empty() ||
     !designators.is_empty() ||
     delimiter_branch > 0 {

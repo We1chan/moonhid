@@ -20,6 +20,27 @@ test "nested and sibling collections retain usage parents and field membership" 
   assert_eq(layout.collections[1].end_offset, 22)
   assert_eq(layout.collections[0].end_offset, 32)
   assert_eq(compile("75 08 95 01 81 02").fields[0].collection_index, None)
+
+  // Non-minimal 2-byte/4-byte Collection encodings carrying 0..255 compile;
+  // types > 255 and non-empty End Collection payloads report distinct errors.
+  let wide_collection = compile(
+    "05 01 09 02 a2 01 00 09 30 15 81 25 7f 75 08 95 01 81 02 c0",
+  )
+  assert_eq(wide_collection.collections[0].collection_type, 1)
+  assert_true(
+    @moonhid.compile_descriptor(
+      b"\x05\x01\x09\x02\xa2\x00\x01\x75\x08\x95\x01\x81\x02\xc0",
+    )
+    is Err({ code: "collection", .. }),
+  )
+  match
+    @moonhid.compile_descriptor(
+      b"\x05\x01\x09\x02\xa1\x01\x75\x08\x95\x01\x81\x02\xc1\x00",
+    ) {
+    Err({ code: "collection", message, .. }) =>
+      assert_true(message.contains("payload"))
+    _ => fail("End Collection with payload should fail with payload diagnostic")
+  }
 }
 
 ///|
