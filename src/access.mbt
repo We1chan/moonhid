@@ -91,13 +91,30 @@ fn array_usage(field : Field, value : Int64) -> Usage? {
 
 ///|
 /// The value written to an empty Array element: 0 when it selects nothing,
-/// otherwise a representable out-of-range value.
+/// then a representable out-of-range value, otherwise an in-range selector
+/// past the Usage list or mapped to Usage ID 0 ("no event").
 fn array_empty_value(field : Field) -> Int64? {
   if array_usage(field, 0L) is None {
-    Some(0L)
-  } else {
-    outside_value(field)
+    return Some(0L)
   }
+  if outside_value(field) is Some(value) {
+    return Some(value)
+  }
+  let after = field.logical_min + usage_count(field.usage_spans).to_int64()
+  if after <= field.logical_max {
+    return Some(after)
+  }
+  let mut index = 0L
+  for span in field.usage_spans {
+    if span.min == 0 {
+      let candidate = field.logical_min + index
+      if candidate <= field.logical_max {
+        return Some(candidate)
+      }
+    }
+    index = index + (span.max - span.min + 1).to_int64()
+  }
+  None
 }
 
 ///|
@@ -403,10 +420,8 @@ fn change_usages(
     }
     let mut handled = false
     let mut failure : Diagnostic? = None
+    let arrays : Array[(Field, Int64)] = []
     for field in layout.fields {
-      if handled {
-        break
-      }
       if field.kind != kind ||
         field.report_id != id ||
         (field.flags & 259) != 0 ||
@@ -435,59 +450,78 @@ fn change_usages(
         }
         continue
       }
-      let signed = field.logical_min < 0
-      let empty = array_empty_value(field)
+      arrays.push((field, selector))
+    }
+    if !arrays.is_empty() {
       if on {
-        let mut free = -1
-        for element = 0; element < field.count; element = element + 1 {
-          let current = get_integer(
-            target,
-            prefix + field.bit_offset + element * field.bit_size,
-            field.bit_size,
-            signed,
-          )
-          if current == selector {
-            handled = true
+        let mut free : (Field, Int32, Int64)? = None
+        for entry in arrays {
+          let (field, selector) = entry
+          let signed = field.logical_min < 0
+          for element = 0; element < field.count; element = element + 1 {
+            let current = get_integer(
+              target,
+              prefix + field.bit_offset + element * field.bit_size,
+              field.bit_size,
+              signed,
+            )
+            let current_usage = array_usage(field, current)
+            if current_usage == Some(usage) {
+              handled = true
+              break
+            }
+            if free is None && current_usage is None {
+              free = Some((field, element, selector))
+            }
+          }
+          if handled {
             break
           }
-          if free < 0 && array_usage(field, current) is None {
-            free = element
+        }
+        if !handled {
+          match free {
+            Some((field, element, selector)) => {
+              put_integer(
+                target,
+                prefix + field.bit_offset + element * field.bit_size,
+                field.bit_size,
+                selector,
+              )
+              handled = true
+            }
+            None =>
+              if failure is None {
+                failure = Some(
+                  diagnostic(
+                    arrays[0].0.descriptor_offset,
+                    "array_full",
+                    "Every Array element already holds a Usage",
+                  ),
+                )
+              }
           }
         }
-        if !handled && free >= 0 {
-          put_integer(
-            target,
-            prefix + field.bit_offset + free * field.bit_size,
-            field.bit_size,
-            selector,
-          )
-          handled = true
-        }
-        if !handled && failure is None {
-          failure = Some(
-            diagnostic(
-              field.descriptor_offset,
-              "array_full",
-              "Every Array element already holds a Usage",
-            ),
-          )
-        }
       } else {
-        let blank = match empty {
-          Some(value) => value
-          None =>
-            return Err(
-              diagnostic(
-                field.descriptor_offset,
-                "array_no_empty",
-                "The Array's logical range leaves no value for an empty element",
-              ),
-            )
-        }
-        for element = 0; element < field.count; element = element + 1 {
-          let offset = prefix + field.bit_offset + element * field.bit_size
-          if get_integer(target, offset, field.bit_size, signed) == selector {
-            put_integer(target, offset, field.bit_size, blank)
+        for entry in arrays {
+          let (field, _) = entry
+          let signed = field.logical_min < 0
+          let blank = match array_empty_value(field) {
+            Some(value) => value
+            None =>
+              return Err(
+                diagnostic(
+                  field.descriptor_offset,
+                  "array_no_empty",
+                  "The Array's logical range leaves no value for an empty element",
+                ),
+              )
+          }
+          for element = 0; element < field.count; element = element + 1 {
+            let offset = prefix + field.bit_offset + element * field.bit_size
+            let current = get_integer(target, offset, field.bit_size, signed)
+            if array_usage(field, current) == Some(usage) {
+              put_integer(target, offset, field.bit_size, blank)
+            }
           }
         }
         handled = true

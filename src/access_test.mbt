@@ -272,6 +272,102 @@ test "repeated Usages and Arrays without an empty value are explicit errors" {
 }
 
 ///|
+test "full-width Arrays with trailing empty selectors or non-zero Usage 0 initialize and clear cleanly" {
+  // 2-bit Array covering Logical 0..3 with only 3 Usages (7:4..7:6); selector 3 is empty.
+  let trailing_empty = compile(
+    "05 07 19 04 29 06 15 00 25 03 75 02 95 02 81 00",
+  )
+  let idle = ok_bytes(@moonhid.new_report(trailing_empty, @moonhid.Input, 0))
+  assert_eq(idle, b"\x0f")
+  assert_eq(
+    @moonhid.active_usages(trailing_empty, @moonhid.Input, idle),
+    Ok([]),
+  )
+  let pressed = ok_bytes(
+    @moonhid.set_usages(trailing_empty, @moonhid.Input, idle, [usage(7, 4)]),
+  )
+  assert_eq(
+    @moonhid.active_usages(trailing_empty, @moonhid.Input, pressed),
+    Ok([usage(7, 4)]),
+  )
+  assert_eq(
+    @moonhid.clear_usages(trailing_empty, @moonhid.Input, pressed, [usage(7, 4)]),
+    Ok(idle),
+  )
+
+  // 2-bit Array covering Logical 0..3 with Usage 0 ("no event") at selector 3.
+  let nonzero_no_event = compile(
+    "05 07 09 04 09 05 09 06 09 00 15 00 25 03 75 02 95 02 81 00",
+  )
+  let idle2 = ok_bytes(@moonhid.new_report(nonzero_no_event, @moonhid.Input, 0))
+  assert_eq(idle2, b"\x0f")
+  assert_eq(
+    @moonhid.active_usages(nonzero_no_event, @moonhid.Input, idle2),
+    Ok([]),
+  )
+  let pressed2 = ok_bytes(
+    @moonhid.set_usages(nonzero_no_event, @moonhid.Input, idle2, [usage(7, 4)]),
+  )
+  assert_eq(
+    @moonhid.clear_usages(nonzero_no_event, @moonhid.Input, pressed2, [
+      usage(7, 4),
+    ]),
+    Ok(idle2),
+  )
+}
+
+///|
+test "multiple Arrays and duplicate Array Usages avoid duplicates and clear every occurrence" {
+  // Two 1-slot Arrays in the same report covering the same Keyboard Usage range.
+  let split_arrays = compile(
+    "05 07 19 00 29 06 15 00 25 06 75 08 95 01 81 00 19 00 29 06 15 00 25 06 75 08 95 01 81 00",
+  )
+  // Usage 7:4 already active in the second Array must not be duplicated into the first.
+  assert_eq(
+    @moonhid.set_usages(split_arrays, @moonhid.Input, b"\x00\x04", [usage(7, 4)]),
+    Ok(b"\x00\x04"),
+  )
+  // Clearing Usage 7:4 must clear it in the second Array and across both Arrays.
+  assert_eq(
+    @moonhid.clear_usages(split_arrays, @moonhid.Input, b"\x00\x04", [
+      usage(7, 4),
+    ]),
+    Ok(b"\x00\x00"),
+  )
+  assert_eq(
+    @moonhid.clear_usages(split_arrays, @moonhid.Input, b"\x04\x04", [
+      usage(7, 4),
+    ]),
+    Ok(b"\x00\x00"),
+  )
+  // Setting two distinct keys fills both Arrays; a third key returns array_full.
+  let both = ok_bytes(
+    @moonhid.set_usages(split_arrays, @moonhid.Input, b"\x00\x00", [
+      usage(7, 4),
+      usage(7, 5),
+    ]),
+  )
+  assert_eq(both, b"\x04\x05")
+  assert_true(
+    @moonhid.set_usages(split_arrays, @moonhid.Input, both, [usage(7, 6)])
+    is Err({ code: "array_full", .. }),
+  )
+
+  // Single Array listing Usage 7:4 twice (selectors 1 and 2): active via selector 2.
+  let dup_usage = compile(
+    "05 07 09 00 09 04 09 04 15 00 25 02 75 08 95 02 81 00",
+  )
+  assert_eq(
+    @moonhid.set_usages(dup_usage, @moonhid.Input, b"\x00\x02", [usage(7, 4)]),
+    Ok(b"\x00\x02"),
+  )
+  assert_eq(
+    @moonhid.clear_usages(dup_usage, @moonhid.Input, b"\x00\x02", [usage(7, 4)]),
+    Ok(b"\x00\x00"),
+  )
+}
+
+///|
 test "physical scaling applies the Unit Exponent and rounds half away from zero" {
   let layout = compile(
     "05 01 09 30 15 00 26 c8 00 35 00 45 64 55 0f 75 08 95 01 81 02 09 31 15 9c 25 64 35 f6 45 0a 55 00 75 08 95 01 81 02",
