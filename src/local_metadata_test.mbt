@@ -49,6 +49,41 @@ test "Delimiter uses common and preferred set and preserves alternatives" {
 }
 
 ///|
+test "plain Usage after closed alternate Delimiter and reversed local ranges work" {
+  // Plain Usage 0x03 outside the closed second Delimiter belongs to primary usage_spans.
+  let after_delim = compile(
+    "05 09 a9 01 09 01 a9 00 a9 01 09 02 a9 00 09 03 15 00 25 01 75 01 95 02 81 02",
+  )
+  assert_eq(after_delim.fields[0].usage_spans, [
+    { page: 9, min: 1, max: 1, },
+    { page: 9, min: 3, max: 3, },
+  ])
+  assert_eq(after_delim.fields[0].alternate_usages, [
+    [{ page: 9, min: 2, max: 2, }],
+  ])
+
+  // String Maximum / Designator Maximum before their Minimums form valid ranges.
+  let reversed_meta = compile(
+    "05 01 09 30 99 05 89 03 59 06 49 04 15 00 25 01 75 01 95 03 81 02",
+  )
+  assert_eq(reversed_meta.fields[0].string_spans, [{ min: 3L, max: 5L, }])
+  assert_eq(reversed_meta.fields[0].designator_spans, [{ min: 4L, max: 6L, }])
+  for
+    hex in [
+      "99 02 89 03 75 01 95 01 81 02", "59 02 49 03 75 01 95 01 81 02", "99 02 99 03 89 01 75 01 95 01 81 02",
+      "59 02 59 03 49 01 75 01 95 01 81 02", "75 01 95 01 99 01 80", "75 01 95 01 59 01 80",
+    ] {
+    let bytes = match @moonhid.parse_hex(hex) {
+      Ok(bytes) => bytes
+      Err(_) => fail("bad hex")
+    }
+    assert_true(
+      @moonhid.compile_descriptor(bytes) is Err({ code: "local_range", .. }),
+    )
+  }
+}
+
+///|
 test "local metadata and Delimiter errors have explicit diagnostics" {
   for
     (hex, code) in [
