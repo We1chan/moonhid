@@ -409,3 +409,30 @@ td.bits { color: var(--muted); font: 12px var(--mono); }
   .item { grid-template-columns: 34px 64px minmax(0, 1fr) auto; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.keyboard-panel { font-size: 13px; scroll-margin-top: var(--topbar); }
+.keyboard-panel summary span { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+.keyboard-panel textarea {
+  display: block; width: 100%; min-height: 76px; margin: 6px 0 10px; resize: vertical;
+  font: 12px/1.6 var(--mono); padding: 8px 10px; border-radius: 6px;
+  background: var(--sunken); border: 1px solid var(--line-strong);
+}
+#keyboard-run { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+#keyboard-status { font-weight: 600; overflow-wrap: anywhere; }
+#keyboard-results { list-style: none; padding: 0; margin: 8px 0 0; max-height: 330px; overflow: auto; }
+#keyboard-results:empty { display: none; }
+#keyboard-results li { border-top: 1px solid var(--line); }
+#keyboard-results button, #keyboard-results .broken {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr); text-align: left; gap: 4px 10px;
+  background: transparent; border: 0; padding: 9px 6px; width: 100%; border-radius: 4px; font-size: 12px;
+}
+#keyboard-results button:hover, #keyboard-results button[aria-current] { background: var(--sunken); }
+#keyboard-results button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#keyboard-results button[aria-current] { box-shadow: inset 3px 0 var(--accent); }
+#keyboard-results .trace-error { background: color-mix(in srgb, var(--danger) 5%, transparent); }
+#keyboard-results .trace-position { color: var(--muted); font-family: var(--mono); }
+#keyboard-results span { overflow-wrap: anywhere; }
+#keyboard-results .trace-change { grid-column: 2; color: var(--muted); }
+#keyboard-results strong { color: var(--ok); }
+#keyboard-results .trace-warn strong { color: var(--warn); }
+#keyboard-results .trace-error strong { color: var(--danger); }

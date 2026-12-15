@@ -188,3 +188,86 @@ pub fn examples_json() -> String {
   )
   result.stringify()
 }
+
+///|
+/// Bounded offline replay. Report content is interpreted only by the shared
+/// MoonBit tracker. The browser receives concise rows instead of raw layouts.
+#export_name("keyboard_trace")
+pub fn keyboard_trace(
+  descriptor_hex : String,
+  frames : String,
+  strict : Bool,
+) -> String {
+  if frames.length() > 131072 {
+    return failure("frames", {
+      offset: 0,
+      code: "replay_limit",
+      message: "At most 131072 UTF-16 units",
+    })
+  }
+  let (layout, _) = match report_context(descriptor_hex, "input") {
+    Ok(context) => context
+    Err(error) => return error
+  }
+  let tracker = @hid.KeyboardTracker::new(layout, strict~)
+  let rows : Array[Json] = []
+  let mut line = 0
+  let mut elements = 0
+  for row in frames.split("\n") {
+    line = line + 1
+    let text = match row.split_once("#") {
+      Some((text, _)) => text
+      None => row
+    }
+    if text.trim().is_empty() {
+      continue
+    }
+    if rows.length() >= 128 {
+      return failure("frames", {
+        offset: line,
+        code: "replay_limit",
+        message: "At most 128 frames",
+      })
+    }
+    let result : Result[(@hid.KeyboardFrame, Bytes), @hid.Diagnostic] = match
+      @hid.parse_hex(text.to_owned()) {
+      Err(error) => {
+        tracker.reset()
+        Err(error)
+      }
+      Ok(wire) =>
+        match tracker.inspect(wire) {
+          Err(error) => Err(error)
+          Ok(frame) => Ok((frame, wire))
+        }
+    }
+    match result {
+      Err(error) =>
+        rows.push({
+          "line": Json(line),
+          "diagnostic": @hid.diagnostic_to_json(error),
+        })
+      Ok((frame, wire)) => {
+        elements = elements + frame.report.values.length()
+        if elements > 65536 {
+          return failure("frames", {
+            offset: line,
+            code: "replay_limit",
+            message: "At most 65536 decoded values",
+          })
+        }
+        rows.push({
+          "line": Json(line),
+          "wire_hex": Json(@hid.format_hex(wire)),
+          "keyboard": frame.to_json(),
+        })
+      }
+    }
+  }
+  let result : Json = {
+    "ok": true,
+    "schema_version": 2,
+    "rows": Json::array(rows),
+  }
+  result.stringify()
+}
