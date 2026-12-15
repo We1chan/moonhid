@@ -86,18 +86,19 @@ Buffered Bytes 每个 Main item 的 `data_count` 为 1，`new_report` 将整段�
 
 “开关”指 Logical 0..1 的 Data Variable 元素，例如按钮和 LED。Array 元素的值落在范围外、
 超出 Usage 列表或选中 Usage ID 0（各 page 的“无事件”）时视为空。
-Array 的空值为 0（当 0 不选中任何 Usage 时），否则取可表示的范围外值。
+Array 的空值优先选不激活 Usage 的 0，再找可表示的范围外值、超出 Usage 列表的范围内值或映射到 Usage ID 0 的值。
+如果所有选择器都会激活 Usage，初始化保留零位，此时报告可能已有按下的键。
 
 - `set_usages` 对开关写 1；否则把 Usage 的选择值写入首个列出该 Usage 的 Array 中第一个空元素。
-  已处于按下状态的 Usage 不变；Array 已满返回 `array_full`，与 `HidP_SetUsages` 的缓冲区不足一致。
-- `clear_usages` 对开关写 0，把 Array 中等于该选择值的元素改为空值。未按下的 Usage 不变；
-  Array 没有可用空值时返回 `array_no_empty`。
+  开关或任一 Array 已按下该 Usage 时保持原字节。没有匹配开关且所有匹配 Array 已满时返回 `array_full`，与 `HidP_SetUsages` 的缓冲区不足一致。
+- `clear_usages` 对开关写 0，同时清空所有 Array 中选中该 Usage 的元素。未按下的 Usage 不变。
+  只有确实要清空的 Array 没有可用空值时才返回 `array_no_empty`。
 - `active_usages` 按字段、元素顺序列出所有按下的 Usage，每个只列一次。
 - `get_usage_value` / `set_usage_value` 处理该报告中唯一带此 Usage 的 Data Variable 元素，
   范围规则同 `write_field`。多个元素共用 Usage（如厂商数据重复末项 Usage）返回 `ambiguous_usage`，
   应改用 `find_fields` 与字段级接口。
 - 找不到 Usage 为 `unknown_usage`；对多值控件调用 `set_usages` 为 `value_type`，应改用 `set_usage_value`。
-  Usage ID 0 不能作为 Array 按键写入。
+  同一 Usage 对应多个开关时，按下和释放都返回 `ambiguous_usage`。Usage ID 0 不能作为 Array 按键写入。
 
 所有写接口返回副本，出错时原报告不变；同一次调用中的多个 Usage 要么全部生效，要么返回错误。
 wire 必须带所需 ID 且长度精确，规则与 `read_field` 相同。
@@ -202,7 +203,7 @@ moon run src/cmd/moonhid --target js -- encode --kind input --id 7 examples/code
 - **Usage 形式**：JSON 对象，从 `new_report` 开始，依次应用三个可选数组，未提及的字段保持初始值：
   `values` 的元素为 `{"page", "id", "value"}` 或 `{"page", "id", "hex"}`，经 `set_usage_value` 写入；
   `physical` 的元素为 `{"page", "id", "value"}`，`value` 为物理量，经 `set_physical_value` 写入；
-  `active` 的元素为 `{"page", "id"}`，经 `set_usages` 置为按下。`{}` 生成空闲报告。
+  `active` 的元素为 `{"page", "id"}`，经 `set_usages` 置为按下。`{}` 生成初始报告。若 Array 没有空值，需额外检查激活的 Usage。
 
 ```json
 {"active": [{"page": 7, "id": 225}, {"page": 7, "id": 4}, {"page": 7, "id": 6}]}

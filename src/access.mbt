@@ -405,19 +405,6 @@ fn change_usages(
         ),
       )
     }
-    if switches is [(field, element)] {
-      put_integer(
-        target,
-        prefix + field.bit_offset + element * field.bit_size,
-        field.bit_size,
-        if on {
-          1L
-        } else {
-          0L
-        },
-      )
-      continue
-    }
     let mut handled = false
     let mut failure : Diagnostic? = None
     let arrays : Array[(Field, Int64)] = []
@@ -452,9 +439,14 @@ fn change_usages(
       }
       arrays.push((field, selector))
     }
-    if !arrays.is_empty() {
+    if !arrays.is_empty() || !switches.is_empty() {
       if on {
-        let mut free : (Field, Int32, Int64)? = None
+        // Prefer a unique switch for a new press, but first check every
+        // matching Array so an existing press stays byte-for-byte unchanged.
+        let mut free : (Field, Int32, Int64)? = match switches {
+          [(field, element)] => Some((field, element, 1L))
+          _ => None
+        }
         for entry in arrays {
           let (field, selector) = entry
           let signed = field.logical_min < 0
@@ -502,25 +494,30 @@ fn change_usages(
           }
         }
       } else {
+        // A single Usage can be active in both a switch and an Array.
+        if switches is [(field, element)] {
+          let offset = prefix + field.bit_offset + element * field.bit_size
+          put_integer(target, offset, field.bit_size, 0L)
+        }
         for entry in arrays {
           let (field, _) = entry
           let signed = field.logical_min < 0
-          let blank = match array_empty_value(field) {
-            Some(value) => value
-            None =>
-              return Err(
-                diagnostic(
-                  field.descriptor_offset,
-                  "array_no_empty",
-                  "The Array's logical range leaves no value for an empty element",
-                ),
-              )
-          }
+          let blank = array_empty_value(field)
           for element = 0; element < field.count; element = element + 1 {
             let offset = prefix + field.bit_offset + element * field.bit_size
             let current = get_integer(target, offset, field.bit_size, signed)
             if array_usage(field, current) == Some(usage) {
-              put_integer(target, offset, field.bit_size, blank)
+              // No empty selector is needed when this field is unchanged.
+              guard blank is Some(value) else {
+                return Err(
+                  diagnostic(
+                    field.descriptor_offset,
+                    "array_no_empty",
+                    "The Array's logical range leaves no value for an empty element",
+                  ),
+                )
+              }
+              put_integer(target, offset, field.bit_size, value)
             }
           }
         }

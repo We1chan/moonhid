@@ -444,3 +444,50 @@ test "builder encodes non-negative maxima so signed and unsigned readers agree" 
     is Err({ code: "item_value", .. }),
   )
 }
+
+///|
+test "a switch and an Array can both represent the same modifier" {
+  let layout = compile(
+    "05 01 09 06 a1 01 05 07 19 e0 29 e7 15 00 25 01 75 01 95 08 81 02 19 00 29 e7 26 e7 00 75 08 95 02 81 00 c0",
+  )
+  let shift = usage(7, 225)
+  let a = usage(7, 4)
+  for wire in [b"\x00\xe1\x04", b"\x02\xe1\x04", b"\x02\x00\x04"] {
+    assert_eq(
+      @moonhid.active_usages(layout, @moonhid.Input, wire),
+      Ok([shift, a]),
+    )
+    assert_eq(
+      @moonhid.set_usages(layout, @moonhid.Input, wire, [shift]),
+      Ok(wire),
+    )
+    let after = ok_bytes(
+      @moonhid.clear_usages(layout, @moonhid.Input, wire, [shift]),
+    )
+    assert_eq(after, b"\x00\x00\x04")
+    assert_eq(@moonhid.active_usages(layout, @moonhid.Input, after), Ok([a]))
+  }
+  assert_eq(
+    @moonhid.set_usages(layout, @moonhid.Input, b"\x00\x00\x04", [shift]),
+    Ok(b"\x02\x00\x04"),
+  )
+}
+
+///|
+test "release requires an empty selector only in the Arrays being changed" {
+  let layout = compile(
+    "05 01 09 06 a1 01 05 07 19 04 29 05 15 00 25 01 75 01 95 01 81 00 75 07 81 01 19 00 29 65 25 65 75 08 81 00 c0",
+  )
+  let a = usage(7, 4)
+  let b = usage(7, 5)
+  for wire in [b"\x01\x04", b"\x01\x00"] {
+    assert_eq(
+      @moonhid.clear_usages(layout, @moonhid.Input, wire, [a]),
+      Ok(b"\x01\x00"),
+    )
+    assert_true(
+      @moonhid.clear_usages(layout, @moonhid.Input, wire, [b])
+      is Err({ code: "array_no_empty", .. }),
+    )
+  }
+}
