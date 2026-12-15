@@ -78,6 +78,7 @@ jobs:
         if: matrix.target == 'js' || matrix.target == 'native'
         run: |
           node scripts/test-cli.mjs ${{ matrix.target }}
+          node scripts/test-keyboard.mjs ${{ matrix.target }}
           node scripts/test-compatibility.mjs ${{ matrix.target }}
       - name: Verify formatting and public API
         if: matrix.target == 'wasm'
@@ -96,6 +97,8 @@ jobs:
           python -m pip install hid-tools==0.12
           python scripts/compare-hid-tools.py
           python scripts/compare-codec-hid-tools.py
+          python scripts/compare-keyboard.py js
+          python scripts/compare-keyboard.py native
       - name: Verify inspector DOM in headless Chrome
         if: matrix.target == 'js'
         run: node scripts/test-inspector.mjs
