@@ -7,13 +7,13 @@ priv enum Command {
   Generate(String)
   Build(String)
   Declare(String)
-  Replay(@hid.ReportKind, String, String, String?)
+  Replay(@hid.ReportKind, String, String, String?, Bool?)
   Help
 }
 
 ///|
 fn usage() -> String {
-  "moonhid inspect <descriptor.hex>\nmoonhid lint <descriptor.hex>\nmoonhid decode --kind input|output|feature <descriptor.hex> <report.hex>\nmoonhid encode --kind input|output|feature --id 0..255 <descriptor.hex> <values.json>\nmoonhid generate mouse|keyboard|gamepad|consumer|vendor\nmoonhid build <declaration.json>\nmoonhid declare <descriptor.hex>\nmoonhid replay --kind input|output|feature <descriptor.hex> <frames.txt> [--expect <expected.jsonl>]"
+  "moonhid inspect <descriptor.hex>\nmoonhid lint <descriptor.hex>\nmoonhid decode --kind input|output|feature <descriptor.hex> <report.hex>\nmoonhid encode --kind input|output|feature --id 0..255 <descriptor.hex> <values.json>\nmoonhid generate mouse|keyboard|gamepad|consumer|vendor\nmoonhid build <declaration.json>\nmoonhid declare <descriptor.hex>\nmoonhid replay --kind input|output|feature <descriptor.hex> <frames.txt> [--expect <expected.jsonl>]\nmoonhid replay --keyboard|--keyboard-strict <descriptor.hex> <frames.txt> [--expect <expected.jsonl>]"
 }
 
 ///|
@@ -39,14 +39,37 @@ fn parse_command(args : Array[String]) -> Result[Command, String] {
     ["lint", path] => Ok(Lint(path))
     ["build", path] => Ok(Build(path))
     ["declare", path] => Ok(Declare(path))
+    ["replay", mode, descriptor, frames] if mode == "--keyboard" ||
+      mode == "--keyboard-strict" =>
+      Ok(
+        Replay(
+          @hid.Input,
+          descriptor,
+          frames,
+          None,
+          Some(mode == "--keyboard-strict"),
+        ),
+      )
+    ["replay", mode, descriptor, frames, "--expect", expected] if mode ==
+      "--keyboard" ||
+      mode == "--keyboard-strict" =>
+      Ok(
+        Replay(
+          @hid.Input,
+          descriptor,
+          frames,
+          Some(expected),
+          Some(mode == "--keyboard-strict"),
+        ),
+      )
     ["replay", "--kind", kind, descriptor, frames] =>
       match parse_kind(kind) {
-        Ok(kind) => Ok(Replay(kind, descriptor, frames, None))
+        Ok(kind) => Ok(Replay(kind, descriptor, frames, None, None))
         Err(error) => Err(error)
       }
     ["replay", "--kind", kind, descriptor, frames, "--expect", expected] =>
       match parse_kind(kind) {
-        Ok(kind) => Ok(Replay(kind, descriptor, frames, Some(expected)))
+        Ok(kind) => Ok(Replay(kind, descriptor, frames, Some(expected), None))
         Err(error) => Err(error)
       }
     ["generate", name] => {
@@ -324,8 +347,8 @@ fn read_hex(path : String) -> Result[Bytes, @hid.Diagnostic] {
 fn execute(command : Command) -> Result[(String, Int32), @hid.Diagnostic] {
   match command {
     Help => Ok((usage(), 0))
-    Replay(kind, descriptor, frames, expected) =>
-      replay(kind, descriptor, frames, expected)
+    Replay(kind, descriptor, frames, expected, keyboard) =>
+      replay(kind, descriptor, frames, expected, keyboard)
     Build(path) => {
       let text = @fs.read_file_to_string(path) catch {
         _ =>

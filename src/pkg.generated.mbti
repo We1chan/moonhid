@@ -234,6 +234,34 @@ pub fn Item::equal(Self, Self) -> Bool
 pub fn Item::not_equal(Self, Self) -> Bool
 pub fn Item::to_repr(Self) -> @debug.Repr
 
+pub struct KeyboardFrame {
+  report : DecodedReport
+  state : String
+  keys : Array[Int32]?
+  pressed : Array[Int32]
+  held : Array[Int32]
+  released : Array[Int32]
+  issues : Array[KeyboardIssue]
+}
+pub fn KeyboardFrame::to_json(Self) -> @json.Json
+
+pub struct KeyboardIssue {
+  code : String
+  field_index : Int32
+  element_index : Int32
+  bit_offset : Int32
+  value : Int64
+  usage : Usage?
+  blocking : Bool
+}
+
+pub struct KeyboardTracker {
+  // private fields
+}
+pub fn KeyboardTracker::inspect(Self, Bytes) -> Result[KeyboardFrame, Diagnostic]
+pub fn KeyboardTracker::new(Layout, strict? : Bool) -> Self
+pub fn KeyboardTracker::reset(Self) -> Unit
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Layout {
   fields : Array[Field]
