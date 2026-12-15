@@ -8,3 +8,5 @@ https://github.com/We1chan/moonhid/blob/v0.6.4/docs/hid-compatibility.md
 https://github.com/We1chan/moonhid/blob/v0.6.4/docs/report-cases.md
 https://github.com/We1chan/moonhid/blob/v0.6.4/docs/design.md
 https://github.com/We1chan/moonhid/blob/v0.6.4/docs/ai-collaboration.md
+https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md
+https://we1chan.github.io/moonhid/#keyboard
