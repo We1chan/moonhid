@@ -62,6 +62,20 @@
           <div class="lesson-actions"><button id="lesson-before" type="button" class="btn">1. 查看可疑配置</button><button id="lesson-after" type="button" class="btn">2. 载入修正配置</button></div>
           <p>先在左侧静态检查中定位 @16，再比较字段的逻辑范围和解码值。提示消失只表示通过当前规则检查。</p>
         </details>
+        <details class="lesson-panel keyboard-panel" id="keyboard-panel">
+          <summary>键盘固件诊断 <span>离线逐帧回放</span></summary>
+          <p>按当前描述符解析 Input。每行一帧完整 HEX，保留 Report ID。点击结果可在下方查看该帧与出错槽位。</p>
+          <label for="keyboard-frames">输入报告 · 最多 128 帧</label>
+          <textarea id="keyboard-frames" rows="4" maxlength="131072" spellcheck="false" placeholder="00 00 04 00 00 00 00 00&#10;00 00 00 00 00 00 00 00"></textarea>
+          <div class="lesson-actions">
+            <button class="btn" id="keyboard-run" type="button" disabled>运行诊断</button>
+            <button class="btn" id="keyboard-demo" type="button" disabled>载入键盘与故障样例</button>
+            <label><input type="checkbox" id="keyboard-strict"> 严格检查空槽</label>
+          </div>
+          <p>默认提示越界或未映射的数组值。严格模式会将这些帧标为不可判断。声明的 Null 和映射到 0 的空槽不受影响。</p>
+          <div id="keyboard-status" aria-live="polite" role="status"></div>
+          <ol id="keyboard-results" aria-label="逐帧诊断结果"></ol>
+        </details>
         <section class="live-panel" aria-label="WebHID 实时输入">
           <div class="live-actions">
             <strong>WebHID 实时输入</strong>

@@ -10,6 +10,8 @@ pub fn initialize_wire(String, String, Int32) -> String
 
 pub fn inspect_descriptor(String) -> String
 
+pub fn keyboard_trace(String, String, Bool) -> String
+
 pub fn write_wire_field(String, String, String, Int32, Int32, String) -> String
 
 // Errors

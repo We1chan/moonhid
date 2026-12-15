@@ -8,6 +8,12 @@ moon run src/cmd/moonhid --target js -- replay --kind input examples/device-case
 moon run src/cmd/moonhid --target native -- replay --kind input examples/firmware-ci/descriptor.hex examples/firmware-ci/frames.txt --expect examples/firmware-ci/expected.jsonl
 ```
 
+## 键盘固件模式（main 源码）
+
+对 Input 使用 `replay --keyboard <descriptor.hex> <frames.txt> [--expect <expected.jsonl>]`，可把 `--keyboard` 改为 `--keyboard-strict`。
+此模式附加 `keyboard`，键盘故障帧保留原始解码，不能判断按键时跳过断言、返回 `matched: null`（提供期望时），进程退出 1。下一有效帧重新建立基线。
+[完整诊断契约和样例](keyboard.md)列出错误码和严格模式。下文描述保留的通用回放行为。
+
 ## 输入和 JSON Lines 输出
 
 ```text

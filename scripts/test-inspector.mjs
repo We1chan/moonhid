@@ -298,6 +298,31 @@ try {
   }
   await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await evaluate(`document.querySelector('[data-fixture="mouse"]').click()`);
+  await evaluate(`document.getElementById('keyboard-panel').open = true; document.getElementById('keyboard-demo').click()`);
+  const trace = await evaluate(`[...document.querySelectorAll('#keyboard-results li')].map(el => el.textContent)`);
+  assert.equal(trace.length, 6);
+  assert.match(trace[2], /按下 Key C.*保持 Key A/);
+  assert.match(trace[3], /无法判断按键.*按键溢出.*共 6 处/);
+  assert.match(trace[4], /重新建立基线/);
+  assert.match(trace[5], /释放 Key C/);
+  for (const width of [390, 1440]) {
+    await call('Emulation.setDeviceMetricsOverride', { width, height: 960, deviceScaleFactor: 1, mobile: false });
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+    if (process.env.MOONHID_SCREENSHOTS) {
+      await evaluate("document.getElementById('keyboard-panel').scrollIntoView({block:'start'})");
+      const { data } = await call('Page.captureScreenshot', { format: 'png' });
+      await writeFile(join(process.env.MOONHID_SCREENSHOTS, 'keyboard-' + width + '.png'), Buffer.from(data, 'base64'));
+    }
+  }
+  await evaluate(`document.querySelector('#keyboard-results .trace-error button').click()`);
+  assert.equal(await evaluate("document.getElementById('report').value"), '00 00 01 01 01 01 01 01');
+  assert.equal(await evaluate("document.getElementById('field-element').value"), '0');
+  await evaluate(`document.getElementById('keyboard-frames').value = '00 00 ff 00 00 00 00 00'; document.getElementById('keyboard-run').click()`);
+  assert.equal(await evaluate("document.querySelectorAll('#keyboard-results .trace-warn').length"), 1);
+  await evaluate(`document.getElementById('keyboard-strict').click()`);
+  assert.equal(await evaluate("document.querySelectorAll('#keyboard-results .trace-error').length"), 1);
+  await evaluate(`document.getElementById('keyboard-panel').open = false; document.querySelector('[data-fixture="mouse"]').click()`);
+  assert.equal(await evaluate("document.querySelectorAll('#keyboard-results li').length"), 0);
   // A known ID can be selected even if its report still has the wrong length.
   const multipleIds = '15 00 26 ff 00 75 08 95 01 85 01 81 02 85 02 95 02 81 02';
   await setText('descriptor', multipleIds);
@@ -650,7 +675,7 @@ try {
     await writeFile(join(process.env.MOONHID_SCREENSHOTS, 'capture.png'), Buffer.from(data, 'base64'));
   }
   assert.deepEqual(errors, []);
-  console.log('Inspector DOM: field editing/HEX exports, initialization, ID/padding/Array/Null/Raw/Buffered Bytes, startup inputs, pagination, A–G, widths/themes and HID lifecycle passed.');
+  console.log('Inspector DOM: keyboard diagnostics, field editing/HEX exports, initialization, ID/padding/Array/Null/Raw/Buffered Bytes, startup inputs, pagination, A–G, widths/themes and HID lifecycle passed.');
 } finally {
   socket?.close();
   // The isolated Chrome process group includes its profile-writing children.

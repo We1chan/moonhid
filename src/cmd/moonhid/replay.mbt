@@ -179,6 +179,7 @@ fn replay_difference(
   kind : @hid.ReportKind,
   wire : Bytes,
   expected : ReplayExpectation,
+  keyboard : Bool,
 ) -> String? {
   for index, (usage, expected) in expected.values {
     let actual = match @hid.get_usage_value(layout, kind, wire, usage) {
@@ -217,6 +218,9 @@ fn replay_difference(
       expected_set[replay_usage_key(usage)] = true
     }
     for usage in actual {
+      if keyboard && usage.page == 7 && usage.id == 0 {
+        continue
+      }
       actual_set[replay_usage_key(usage)] = true
     }
     for usage in expected {
@@ -225,6 +229,9 @@ fn replay_difference(
       }
     }
     for usage in actual {
+      if keyboard && usage.page == 7 && usage.id == 0 {
+        continue
+      }
       if !expected_set.contains(replay_usage_key(usage)) {
         return Some("active: unexpected Usage \{usage.page}:\{usage.id}")
       }
@@ -244,6 +251,7 @@ fn replay(
   descriptor_path : String,
   frames_path : String,
   expected_path : String?,
+  keyboard : Bool?,
 ) -> Result[(String, Int32), @hid.Diagnostic] {
   let descriptor = match read_hex(descriptor_path) {
     Ok(bytes) => bytes
@@ -299,12 +307,15 @@ fn replay(
       Some(expected)
     }
   }
+  let tracker = keyboard.map(strict => {
+    @hid.KeyboardTracker::new(layout, strict~)
+  })
   let mut failed = false
   let mut mismatched = false
   for index, (line, frame) in frames {
-    let decoded = replay_frame(layout, kind, frame)
+    let decoded = replay_frame(layout, kind, frame, tracker)
     let output : Json = match decoded {
-      Ok((wire, report)) => {
+      Ok((wire, report, keys)) => {
         let output : Map[String, Json] = {
           "line": Json(line),
           "ok": Json(true),
@@ -312,12 +323,31 @@ fn replay(
           "wire_hex": Json(@hid.format_hex(wire)),
           "decoded": @hid.report_to_json(report),
         }
-        if expected is Some(expected) {
+        if keys is Some(frame) {
+          output["keyboard"] = frame.to_json()
+        }
+        if keys is Some({ keys: None, issues, .. }) {
+          if !failed {
+            for issue in issues {
+              if issue.blocking {
+                write_stderr(
+                  "keyboard line \{line}: \{issue.code} field \{issue.field_index} slot \{issue.element_index}\n",
+                )
+                break
+              }
+            }
+          }
+          failed = true
+          if expected is Some(_) {
+            output["matched"] = Json::null()
+          }
+        } else if expected is Some(expected) {
           let difference = replay_difference(
             layout,
             kind,
             wire,
             expected[index],
+            keys is Some(_),
           )
           output["matched"] = Json(difference is None)
           if difference is Some(message) {
@@ -354,13 +384,25 @@ fn replay_frame(
   layout : @hid.Layout,
   kind : @hid.ReportKind,
   text : String,
-) -> Result[(Bytes, @hid.DecodedReport), @hid.Diagnostic] {
+  tracker : @hid.KeyboardTracker?,
+) -> Result[(Bytes, @hid.DecodedReport, @hid.KeyboardFrame?), @hid.Diagnostic] {
   let wire = match @hid.parse_hex(text) {
     Ok(wire) => wire
-    Err(error) => return Err(error)
+    Err(error) => {
+      if tracker is Some(tracker) {
+        tracker.reset()
+      }
+      return Err(error)
+    }
+  }
+  if tracker is Some(tracker) {
+    return match tracker.inspect(wire) {
+      Ok(frame) => Ok((wire, frame.report, Some(frame)))
+      Err(error) => Err(error)
+    }
   }
   match @hid.decode_report(layout, kind, wire) {
-    Ok(report) => Ok((wire, report))
+    Ok(report) => Ok((wire, report, None))
     Err(error) => Err(error)
   }
 }

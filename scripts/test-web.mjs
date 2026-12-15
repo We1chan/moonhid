@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { inspect_descriptor, decode_wire, initialize_wire, write_wire_field, examples_json } from '../web/moonhid-core.js';
+import { keyboard_trace, inspect_descriptor, decode_wire, initialize_wire, write_wire_field, examples_json } from '../web/moonhid-core.js';
 
 const inspect = hex => JSON.parse(inspect_descriptor(hex));
 const decode = (descriptor, kind, wire) => JSON.parse(decode_wire(descriptor, kind, wire));
@@ -170,3 +170,23 @@ for (const [hex, code, level, offset, fieldIndex] of [
   assert.ok(result.descriptor.items.some(item => item.offset === entry.offset));
 }
 console.log('Browser bridge: fixtures, metadata, lint/JSON v2, initialization, field writes, padding/ID preservation, Array/Null/Raw/Buffered Bytes and errors passed.');
+
+// Exercise the same bounded ESM entry point as the offline inspector.
+const timeline = (frames, strict = false) => JSON.parse(keyboard_trace(keyboard.descriptor_hex, frames, strict));
+const idle = '00 00 00 00 00 00 00 00';
+const bad = '00 00 01 01 01 01 01 01';
+const limit = '00 00 ff 00 00 00 00 00';
+const sample = timeline(['# ignored', idle, keyboard.input_hex, bad, idle, 'zz', idle].join('\r\n'));
+assert.deepEqual(sample.rows.map(r => r.keyboard?.state), ['baseline', 'tracked', 'unreliable', 'recovered', undefined, 'baseline']);
+assert.deepEqual(sample.rows[1].keyboard.pressed, [225, 4, 6]);
+assert.equal(sample.rows[2].keyboard.keys, null);
+assert.equal(sample.rows[2].keyboard.issues[5].bit_offset, 56);
+assert.equal(sample.rows[2].line, 4);
+assert.equal(sample.rows[4].diagnostic.code, 'invalid_hex');
+assert.deepEqual(timeline(limit).rows[0].keyboard.keys, []);
+assert.equal(timeline(limit, true).rows[0].keyboard.keys, null);
+assert.equal(timeline(' '.repeat(131073)).error.code, 'replay_limit');
+assert.equal(timeline((idle + '\n').repeat(129)).error.offset, 129);
+assert.equal(timeline('   # empty').rows.length, 0);
+assert.equal(JSON.parse(keyboard_trace('zz', idle, false)).ok, false);
+console.log('Keyboard trace: transitions, errors, recovery, strict mode and limits passed.');

@@ -4,6 +4,20 @@
 
 [![CI](https://github.com/We1chan/moonhid/actions/workflows/ci.yml/badge.svg)](https://github.com/We1chan/moonhid/actions/workflows/ci.yml)
 
+**十二月新增 · 键盘固件诊断**　[在线查看按键溢出和恢复](https://we1chan.github.io/moonhid/#keyboard) · [回放样例与独立验证](https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md)
+
+同一份按键期望，三种结果。A 和 C 同时按下时通过，只有 A 时准确报告缺 C，键盘溢出时暂停判断并定位出错槽位。
+本功能位于 GitHub `main`。Mooncakes 与 GitHub Release 的 0.6.4 不含新诊断接口。
+
+```sh
+git clone https://github.com/We1chan/moonhid.git
+cd moonhid
+moon update
+node scripts/test-keyboard.mjs js
+```
+
+上述脚本用 Node.js 22+ 和 MoonBit 构建 CLI 与网页核心，验证三种退出码和逐帧结果。无需键盘硬件。
+
 **验收入口**使用 [`toolchain.json`](https://github.com/We1chan/moonhid/blob/main/toolchain.json) 固定的 MoonBit 1.0 RC1。
 在仓库根目录运行 `moon update`，再运行 `node scripts/acceptance.mjs`（快速模式加 `--quick`）。
 复现步骤、完整输出与证据：[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md)。
@@ -112,7 +126,7 @@ MoonHID 在一个库中同时提供解析库的报告访问和设备端库的描
 
 ## 安装
 
-在现有 MoonBit 模块目录中执行：
+安装已发布的稳定版时，在现有 MoonBit 模块目录中执行以下命令。要体验键盘诊断，请使用页首的源码步骤。
 
 ```sh
 moon add We1chan/moonhid@0.6.4
@@ -138,6 +152,43 @@ import {
 若只在 blackbox 测试中调用，导入声明后加 `for "test"`。
 
 ## API 示例
+
+### 检查键盘故障与恢复（main 源码）
+
+下面的键盘使用 Report ID 3。设备报告按键溢出时，按键集合不可判断。下一帧可以重新确认 A 键状态，不推断丢失区间内发生过什么。
+
+```mbt check
+///|
+test "README: keyboard rollover and recovery" {
+  let descriptor = match
+    @moonhid.parse_hex(
+      "09 06 05 01 a1 01 85 03 19 00 29 65 15 00 25 65 75 08 95 02 05 07 81 00 c0",
+    ) {
+    Ok(bytes) => bytes
+    Err(e) => fail(e.code)
+  }
+  let layout = match @moonhid.compile_descriptor(descriptor) {
+    Ok(layout) => layout
+    Err(e) => fail(e.code)
+  }
+  let stream = @moonhid.KeyboardTracker::new(layout)
+  let fault = match stream.inspect(b"\x03\x01\x01") {
+    Ok(frame) => frame
+    Err(e) => fail(e.code)
+  }
+  assert_eq(fault.keys, None)
+  assert_eq(fault.issues[0].code, "error_rollover")
+  let next = match stream.inspect(b"\x03\x04\x00") {
+    Ok(frame) => frame
+    Err(e) => fail(e.code)
+  }
+  assert_eq(next.state, "recovered")
+  assert_eq(next.keys, Some([4]))
+  assert_eq(next.pressed, [])
+}
+```
+
+### 生成和编辑键盘 LED 报告
 
 以下代码也参与自动测试。生成 LED 描述符，编码报告，再按 Usage 定位并修改字段：
 
@@ -443,6 +494,7 @@ moon run src/cmd/moonhid --target js -- replay --kind input examples/firmware-ci
 | `lint` | 每条检查结果输出一行，例如 `warning usage_count @18: ...`；没有提示时 stdout 为空，规则见 [lint 说明](https://github.com/We1chan/moonhid/blob/main/docs/lint.md) |
 | `encode` | 按值文件编码 Input / Output / Feature 报告，stdout 为十六进制 |
 | `decode` | 输出带 `schema_version: 2` 的 `wire_hex` / `decoded` 组件；报告文件应包含所需的 Report ID 前缀 |
+| `replay --keyboard` / `--keyboard-strict`（main） | 键盘 Input 状态与逐槽故障诊断，按 ID 跟踪按下、持续、释放与恢复。见[键盘诊断](https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md) |
 | `replay`（0.6.0 新增） | 每行一帧 hex，允许空行与 `#` 注释；stdout 为带原文件行号的 JSONL，`--expect` 按 Usage 逐帧断言，见 [重放说明](https://github.com/We1chan/moonhid/blob/main/docs/replay.md) |
 
 `encode` 接受两种值文件：按字段、元素顺序排列的 JSON 数组，例如 `[1, 1, 0, 0, 0]`
@@ -474,7 +526,7 @@ moon build src/cmd/moonhid --target native --release
 操作示例见 [网页报告编辑](https://github.com/We1chan/moonhid/blob/main/docs/browser-editor.md)。描述符生成和按 Usage 编码还可通过库与 CLI 使用。
 
 直接打开 [在线检查器](https://we1chan.github.io/moonhid/)。
-[Release](https://github.com/We1chan/moonhid/releases/latest) 提供编译好的离线包：
+[Release](https://github.com/We1chan/moonhid/releases/latest) 提供 0.6.4 离线包。含键盘诊断的离线包请从 main 构建，详见[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md)。
 解压后只需 Node.js 22+，Windows 双击 `start-inspector.cmd`，
 其他系统运行 `node scripts/serve-offline.mjs`，不需要 MoonBit 或 Python。
 
@@ -687,7 +739,7 @@ hid-tools 对照还独立放置按键、按钮与轴值，检查 Usage 级编码
 
 ## 比赛验收对照
 
-下表列出十一月赛九项验收要求对应的可核对证据。
+十二月的源码增量见[键盘诊断与独立验证](https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md)。下表按九项工程检查整理证据，注册表数据对应已发布版本。
 
 | 要求 | 本项目的做法与证据 |
 | --- | --- |
@@ -697,7 +749,7 @@ hid-tools 对照还独立放置按键、按钮与轴值，检查 Usage 级编码
 | 4. README 可复现 | 本页说明目标、安装、API 示例、快速运行和命令行工具；一键验收脚本复现全部检查。[安装](#安装)、[API 示例](#api-示例)、[快速运行](#快速运行)、[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md) |
 | 5. 持续集成 | [CI](https://github.com/We1chan/moonhid/actions/workflows/ci.yml) 在 wasm、wasm-gc、js、native 上执行 `moon check --deny-warn`、`moon build`、`moon test`，并检查格式、公开接口、CLI、网页和 hid-tools 对照；[Windows 工作流](https://github.com/We1chan/moonhid/actions/workflows/windows.yml) 以 CRLF 检出运行快速验收和 MSVC 完整验收 |
 | 6. 可运行示例 | `moon run src/cmd/main` 解码鼠标、键盘、手柄样例，`moon run src/cmd/scenarios` 运行四场景；本页 `mbt check` 代码块作为测试执行。[四场景示例](https://github.com/We1chan/moonhid/blob/main/docs/scenarios.md)、[示例数据](https://github.com/We1chan/moonhid/tree/main/examples) |
-| 7. 完整测试 | 131 个 MoonBit 测试在四后端运行，覆盖 HEX、条目、布局、解码、编码、Usage 访问、lint、构建器、声明、资源上限、模糊输入和七份真实描述符；Node 脚本测试 CLI、浏览器桥接与离线包，hid-tools 独立对照布局和编解码。[完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)、[模糊测试](https://github.com/We1chan/moonhid/blob/main/docs/fuzz-validation.md) |
+| 7. 完整测试 | 141 个 MoonBit 测试在四后端运行，覆盖 HEX、条目、布局、解码、编码、Usage 访问、lint、构建器、声明、资源上限、模糊输入和七份真实描述符；Node 脚本测试 CLI、浏览器桥接与离线包，hid-tools 独立对照布局和编解码。[完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)、[模糊测试](https://github.com/We1chan/moonhid/blob/main/docs/fuzz-validation.md) |
 | 8. 发布到 mooncakes.io | [Mooncakes 0.6.4](https://mooncakes.io/docs/We1chan/moonhid@0.6.4) 用 RC1 发布，在仓库外独立安装后四后端 API 测试各通过 15 项。[复现步骤](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md#mooncakes-安装复测) |
 | 9. OSI 许可证 | Apache-2.0；核心按公开协议独立实现。TinyUSB 0.21.0 派生的两个模板及测试数据随附 MIT 许可全文与版权声明，实机数据注明采集来源。[LICENSE](https://github.com/We1chan/moonhid/blob/main/LICENSE)、[NOTICE](https://github.com/We1chan/moonhid/blob/main/NOTICE)、[第三方材料声明](https://github.com/We1chan/moonhid/blob/main/THIRD_PARTY_NOTICES.md)、[真实设备来源](https://github.com/We1chan/moonhid/blob/main/docs/real-devices.md) |
 

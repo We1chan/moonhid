@@ -511,6 +511,7 @@ function guard(text, stage) {
   return text.length > MAX_TEXT ? { ok: false, stage, error: { offset: MAX_TEXT, code: 'text_limit', message: `Hex text exceeds ${MAX_TEXT} characters` } } : null;
 }
 function parseDescriptor() {
+  clearTrace();
   if (!core) return;
   const text = descriptorEditor.value;
   const unassignedReport = state.reportKey === null ? reportEditor.value : '';
@@ -1063,6 +1064,84 @@ function paintReport() {
 }
 
 // ---------- Actions ----------
+// Each run starts a new stream in MoonBit. Never carry results across edits.
+const traceLabels = {
+  baseline: '初始状态', tracked: '连续帧', unreliable: '无法判断按键', recovered: '恢复 · 重新建立基线',
+  error_rollover: '按键溢出', post_fail: '上电自检失败', error_undefined: '未定义键盘错误',
+  out_of_range: '超出逻辑范围', unmapped_selector: '选择器未映射', not_keyboard: '该报告没有键盘按键字段',
+  replay_limit: '回放过大，请拆分帧或改用 CLI',
+};
+function clearTrace() {
+  $('keyboard-status').textContent = '';
+  $('keyboard-results').replaceChildren();
+}
+function traceKeys(keys) {
+  const labels = keys.slice(0, 20).map(id => usageShort({ page: 7, id }));
+  return labels.join(' + ') + (keys.length > 20 ? ' … 共 ' + keys.length + ' 键' : '');
+}
+function traceRow(row) {
+  const k = row.keyboard;
+  const position = h('span', { class: 'trace-position' }, 'L' + row.line, k ? ' · ' + k.report_id : '');
+  if (!k) {
+    const { code, offset } = row.diagnostic;
+    return h('li', { class: 'trace-error' }, h('div', { class: 'broken' }, position,
+      h('strong', null, (traceLabels[code] ?? diagnosticText[code] ?? code) + ' @' + offset)));
+  }
+  const issue = k.issues.find(i => i.blocking) ?? k.issues[0];
+  const detail = [];
+  for (const [field, title] of [['pressed', '按下'], ['held', '保持'], ['released', '释放']]) {
+    if (k[field].length) detail.push(title + ' ' + traceKeys(k[field]));
+  }
+  if (issue) {
+    detail.push((traceLabels[issue.code] ?? issue.code) + ' · 字段 ' + issue.field_index + ' / 槽 ' +
+      issue.element_index + ' · 原值 ' + issue.value + (k.issues.length > 1 ? ' · 共 ' + k.issues.length + ' 处' : ''));
+  }
+  const button = h('button', { type: 'button', title: row.wire_hex, onclick: () => {
+    for (const b of $('keyboard-results').querySelectorAll('[aria-current]')) b.removeAttribute('aria-current');
+    button.setAttribute('aria-current', 'true');
+    scheduleReport.cancel();
+    const key = 'input:' + k.report_id;
+    state.drafts.set(key, row.wire_hex);
+    resetFieldEdit();
+    switchReport(key, issue?.field_index ?? null, issue?.element_index ?? 0);
+    $('report-status').scrollIntoView({ block: 'nearest' });
+  } }, position, h('span', null, h('strong', null, traceLabels[k.state]),
+    k.keys === null ? '' : '  ' + (traceKeys(k.keys) || '全部释放')),
+  detail.length ? h('span', { class: 'trace-change' }, detail.join('  ·  ')) : null);
+  return h('li', { class: k.keys === null ? 'trace-error' : issue ? 'trace-warn' : '' }, button);
+}
+function runTrace() {
+  clearTrace();
+  const status = $('keyboard-status');
+  if (!core) return;
+  if (state.descriptorPending) scheduleDescriptor.now();
+  if (!state.descriptor || compiledDescriptorText !== descriptorEditor.value) {
+    status.textContent = '请先载入有效的键盘描述符。';
+    return;
+  }
+  const result = JSON.parse(core.keyboard_trace(state.descriptor.descriptor_hex,
+    $('keyboard-frames').value, $('keyboard-strict').checked));
+  if (!result.ok) {
+    status.textContent = traceLabels[result.error.code] ?? result.error.message;
+    return;
+  }
+  const rows = result.rows;
+  const blocked = rows.filter(r => !r.keyboard || r.keyboard.keys === null).length;
+  status.textContent = rows.length ? rows.length + ' 帧 · ' + blocked + ' 帧不可判断 · 行号 / ID' : '请粘贴报告或载入故障样例。';
+  $('keyboard-results').replaceChildren(...rows.map(traceRow));
+}
+$('keyboard-run').addEventListener('click', runTrace);
+$('keyboard-frames').addEventListener('input', clearTrace);
+$('keyboard-strict').addEventListener('change', runTrace);
+$('keyboard-demo').addEventListener('click', () => {
+  loadFixture(fixtures.find(f => f.name === 'keyboard'));
+  $('keyboard-frames').value = [
+    '00 00 00 00 00 00 00 00', '00 00 04 00 00 00 00 00', '00 00 04 06 00 00 00 00',
+    '00 00 01 01 01 01 01 01', '00 00 06 00 00 00 00 00', '00 00 00 00 00 00 00 00',
+  ].join('\n');
+  runTrace();
+});
+
 function loadFixture(fixture) {
   clearReportAction();
   resetFieldEdit();
@@ -1133,6 +1212,7 @@ function exportJson() {
 }
 
 $('descriptor').addEventListener('input', () => {
+  clearTrace();
   clearReportAction();
   resetFieldEdit();
   compiledDescriptorText = null;
@@ -1212,12 +1292,18 @@ window.addEventListener('pagehide', () => { void hidController.disconnect(); });
 try {
   core = await import('./moonhid-core.js');
   fixtures = JSON.parse(core.examples_json());
+  $('keyboard-run').disabled = false;
+  $('keyboard-demo').disabled = false;
   $('fixtures').replaceChildren(...fixtures.map(fixture => h('button', {
     type: 'button', 'aria-pressed': 'false', dataset: { fixture: fixture.name }, onclick: () => loadFixture(fixture),
   }, fixtureNames[fixture.name] ?? fixture.name)));
   const initialReport = reportEditor.value;
   if (state.version > 0 || descriptorEditor.value.trim()) scheduleDescriptor.now();
-  else loadFixture(fixtures[0]);
+  else if (location.hash === '#keyboard' && !initialReport.trim()) {
+    $('keyboard-panel').open = true;
+    $('keyboard-demo').click();
+    $('keyboard-panel').scrollIntoView({ block: 'start' });
+  } else loadFixture(fixtures[0]);
   if (initialReport.trim() && currentReport()) {
     reportEditor.value = initialReport;
     state.drafts.set(state.reportKey, initialReport);
