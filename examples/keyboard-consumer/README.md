@@ -27,6 +27,6 @@ moon test -p demo/keycheck --target js
 moon run client/src --target js
 ```
 
-两个模块由临时工作区连接。依赖约束中的 0.6.4 对应当前库的模块元数据。
-已发布的 0.6.4 缺少 KeyboardTracker，不能省略工作区步骤。此应用没有发布到 Mooncakes。
+两个模块由临时工作区连接，用来检查当前源码。依赖约束中的 0.6.5 对应当前库的模块元数据。
+注册表中的 0.6.5 已包含 KeyboardTracker，不建工作区时，在应用目录运行 `moon update` 即从 Mooncakes 安装该版本。此应用没有发布到 Mooncakes。
 应用的 [源码](src/main.mbt) 和 [测试](src/cycle_wbtest.mbt) 均按根目录 Apache-2.0 许可提供。

@@ -1,6 +1,6 @@
 # 键盘固件诊断与十二月复核
 
-本页对应 GitHub `main` 的源码。Mooncakes 和 GitHub Release 仍为 0.6.4，暂不包含 `KeyboardTracker` 与本页新命令。演示使用原创合成数据，无需连接设备。
+`KeyboardTracker` 与本页命令自 0.6.5 起随 Mooncakes 和 GitHub Release 发布，本页对应 0.6.5 及 GitHub `main`。演示使用原创合成数据，无需连接设备。
 
 ## 三个结果，一份按键期望
 
