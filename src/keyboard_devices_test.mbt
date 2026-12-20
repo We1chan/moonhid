@@ -132,3 +132,59 @@ test "hardware descriptors survive lossless declaration export and rebuild" {
     )
   }
 }
+
+///|
+test "every signed byte selector at a 3-bit offset, with and without Null" {
+  for flags in ["00", "40"] {
+    // Input ID 255. Logical -4..3 maps to Usage 0..7. Other values are
+    // Null only with flag 0x40. Surrounding constant bits must survive edits.
+    let layout = compile(
+      "05 07 85 ff 75 03 95 01 81 01 19 00 29 07 15 fc 25 03 75 08 81 " +
+      flags +
+      " 75 05 81 01",
+    )
+    let tracker = @moonhid.KeyboardTracker::new(layout, strict=true)
+    for n in 0..<256 {
+      let raw = if n >= 128 { n - 256 } else { n }
+      let wire = Bytes::from_array([
+        255,
+        ((n << 3) | 5).to_byte(),
+        ((n >> 5) | 0xa8).to_byte(),
+      ])
+      let frame = key_frame(tracker, wire)
+      let selected = frame.report.values[0]
+      assert_eq(selected.value, raw.to_int64())
+      assert_eq(selected.bit_offset, 3)
+      assert_eq(
+        @moonhid.read_field(layout, @moonhid.Input, wire, 1, 0),
+        Ok(@moonhid.Integer(raw.to_int64())),
+      )
+      let in_range = raw >= -4 && raw <= 3
+      assert_eq(selected.is_null, !in_range && flags == "40")
+      if !in_range {
+        if flags == "40" {
+          assert_eq(frame.keys, Some([]))
+        } else {
+          assert_eq(frame.keys, None)
+          assert_eq(frame.issues[0].code, "out_of_range")
+        }
+      } else if raw == -4 {
+        assert_eq(frame.keys, Some([]))
+      } else if raw < 0 {
+        assert_eq(frame.keys, None)
+        assert_eq(frame.issues[0].usage, Some(usage(7, raw + 4)))
+      } else {
+        assert_eq(frame.keys, Some([raw + 4]))
+        let key = usage(7, raw + 4)
+        let cleared = ok_bytes(
+          @moonhid.clear_usages(layout, @moonhid.Input, wire, [key]),
+        )
+        assert_eq(cleared, b"\xff\xe5\xaf")
+        assert_eq(
+          @moonhid.set_usages(layout, @moonhid.Input, cleared, [key]),
+          Ok(wire),
+        )
+      }
+    }
+  }
+}

@@ -85,6 +85,22 @@ try {
   const mixed = check('05 07 09 04 0b 01 00 0c 00 09 03 15 01 25 03 75 08 95 02 81 00', '01 02', null, 0);
   assert.deepEqual(mixed.rows[0].keyboard.keys, [4]);
   assert.equal(check('05 09 09 01 15 00 25 01 75 08 95 01 81 02', '01', null, 1).rows[0].diagnostic.code, 'not_keyboard');
+  const mediaOnly = '05 0c 09 e9 0b 04 00 07 00 15 00 25 01 75 08 95 01 81 02';
+  assert.equal(check(mediaOnly, '01', null, 1).rows[0].diagnostic.code, 'not_keyboard');
+  // Two interleaved keyboard IDs, one also carrying a Consumer switch.
+  const composite = '05 07 85 01 19 00 29 65 15 00 25 65 75 08 95 01 81 00 ' +
+    '85 ff 19 00 29 65 81 00 05 0c 09 e9 25 01 81 02';
+  const expect = [{active:[{page:7,id:4}]}, {active:[{page:12,id:233},{page:7,id:6}]},
+    {active:[]}, {active:[{page:7,id:6}]}, {active:[]}].map(r => JSON.stringify(r)).join('\n');
+  const sequence = check(composite, '01 04\nff 06 01\n01 01\nff 06 00\n01 00', expect, 1);
+  assert.deepEqual(sequence.rows.map(r => r.matched), [true, true, null, true, true]);
+  assert.deepEqual(sequence.rows.map(r => r.keyboard.state),
+    ['baseline', 'baseline', 'unreliable', 'tracked', 'recovered']);
+  assert.deepEqual(sequence.rows[3].keyboard.held, [6]);
+  assert.deepEqual(sequence.rows[4].keyboard.released, []);
+  const short = check(composite, '01 04\nff 06 01\n01\nff 06 00\n01 00', null, 1);
+  assert.equal(short.rows[2].diagnostic.code, 'report_length');
+  assert.deepEqual(short.rows.slice(3).map(r => r.keyboard.state), ['baseline', 'baseline']);
   console.log('Keyboard ' + target + ' + browser: A+C matched (0), missing C (3), rollover (1), recovery, status codes, ranges, pages and slot locations passed.');
 } finally {
   rmSync(scratch, { recursive: true, force: true });
