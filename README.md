@@ -7,7 +7,7 @@
 **十二月新增 · 键盘固件诊断**　[在线查看按键溢出和恢复](https://we1chan.github.io/moonhid/#keyboard) · [回放样例与独立验证](https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md)
 
 同一份按键期望，三种结果。A 和 C 同时按下时通过，只有 A 时准确报告缺 C，键盘溢出时暂停判断并定位出错槽位。
-本功能位于 GitHub `main`。Mooncakes 与 GitHub Release 的 0.6.4 不含新诊断接口。
+本功能自 0.6.5 起随 Mooncakes 与 GitHub Release 发布，安装见 [安装](#安装)。
 
 ```sh
 git clone https://github.com/We1chan/moonhid.git
@@ -129,20 +129,21 @@ MoonHID 在一个库中同时提供解析库的报告访问和设备端库的描
 
 ## 安装
 
-安装已发布的稳定版时，在现有 MoonBit 模块目录中执行以下命令。要体验键盘诊断，请使用页首的源码步骤。
+安装已发布的稳定版时，在现有 MoonBit 模块目录中执行以下命令。
 
 ```sh
-moon add We1chan/moonhid@0.6.4
+moon add We1chan/moonhid@0.6.5
 ```
 
+0.6.5 新增 `KeyboardTracker` 键盘逐帧诊断：按 Report ID 跟踪按下、保持、释放和错误恢复，区分键盘故障与真实缺键。CLI `replay --keyboard` 和网页检查器复用同一实现。本版还修复了位图与 Array 共用按键的读写和键盘空槽选择。已有公开接口不变。
 0.6.4 修复 HID 1.11 描述符局部项解析、Array 空选择器与多数组 Usage 读写、结构化声明校验、网页检查器标注/元素点击，并将 `src/browser` 迁移至 `pkgtype(kind: "foreign_library")` + `#export_name(...)` 以兼容最新 `moonc`；库接口与 0.6.0 相同。
 0.6.3 用 MoonBit 1.0.0-rc1 构建和发布，源码改用前置 `#derive(...)`。
 0.6.2 补齐 TinyUSB 派生模板和测试数据的版本、来源、版权与 MIT 许可全文，并把声明随发布包分发。
 0.6.0 新增结构化声明 v1、批量报告重放、网页字段编辑和 transport 帧转换，保留已有编解码与 Usage 接口。
 展示 JSON schema 保持 v2；声明使用独立的 v1 格式。
-发布入口与安装验收见 [0.6.4 发布说明](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.4.md)。
+发布入口与安装验收见 [0.6.5 发布说明](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.5.md)。
 从 0.4.0 升级时，手工构造 `DecodedReport` 的代码需增加 `buffered_values: []`。
-历史版本记录保留在 [0.6.3](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.3.md)、[0.6.2](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.2.md)、[0.6.1](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.1.md)、[0.6.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.0.md)、[0.5.2](https://github.com/We1chan/moonhid/blob/main/docs/release-0.5.2.md)、[0.5.1](https://github.com/We1chan/moonhid/blob/main/docs/release-0.5.1.md)、[0.5.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.5.0.md)、[0.4.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.4.0.md)、[0.3.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.3.0.md) 与 [0.2.0 发布说明](https://github.com/We1chan/moonhid/blob/main/docs/release-0.2.0.md)。
+历史版本记录保留在 [0.6.4](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.4.md)、[0.6.3](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.3.md)、[0.6.2](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.2.md)、[0.6.1](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.1.md)、[0.6.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.0.md)、[0.5.2](https://github.com/We1chan/moonhid/blob/main/docs/release-0.5.2.md)、[0.5.1](https://github.com/We1chan/moonhid/blob/main/docs/release-0.5.1.md)、[0.5.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.5.0.md)、[0.4.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.4.0.md)、[0.3.0](https://github.com/We1chan/moonhid/blob/main/docs/release-0.3.0.md) 与 [0.2.0 发布说明](https://github.com/We1chan/moonhid/blob/main/docs/release-0.2.0.md)。
 
 在使用库的包的 `moon.pkg` 中声明导入，别名与下方 API 示例一致：
 
@@ -156,7 +157,7 @@ import {
 
 ## API 示例
 
-### 检查键盘故障与恢复（main 源码）
+### 检查键盘故障与恢复（0.6.5 新增）
 
 下面的键盘使用 Report ID 3。设备报告按键溢出时，按键集合不可判断。下一帧可以重新确认 A 键状态，不推断丢失区间内发生过什么。
 
@@ -529,7 +530,7 @@ moon build src/cmd/moonhid --target native --release
 操作示例见 [网页报告编辑](https://github.com/We1chan/moonhid/blob/main/docs/browser-editor.md)。描述符生成和按 Usage 编码还可通过库与 CLI 使用。
 
 直接打开 [在线检查器](https://we1chan.github.io/moonhid/)。
-[Release](https://github.com/We1chan/moonhid/releases/latest) 提供 0.6.4 离线包。含键盘诊断的离线包请从 main 构建，详见[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md)。
+[Release](https://github.com/We1chan/moonhid/releases/latest) 提供 0.6.5 离线包，含键盘诊断。从源码自行打包的步骤见[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md)。
 解压后只需 Node.js 22+，Windows 双击 `start-inspector.cmd`，
 其他系统运行 `node scripts/serve-offline.mjs`，不需要 MoonBit 或 Python。
 
@@ -742,7 +743,7 @@ hid-tools 对照还独立放置按键、按钮与轴值，检查 Usage 级编码
 
 ## 比赛验收对照
 
-十二月的源码增量见[键盘诊断与独立验证](https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md)。下表按九项工程检查整理证据，注册表数据对应已发布版本。
+十二月新增的键盘诊断已随 0.6.5 发布，见[键盘诊断与独立验证](https://github.com/We1chan/moonhid/blob/main/docs/keyboard.md)。下表按九项工程检查整理证据。
 
 | 要求 | 本项目的做法与证据 |
 | --- | --- |
@@ -753,7 +754,7 @@ hid-tools 对照还独立放置按键、按钮与轴值，检查 Usage 级编码
 | 5. 持续集成 | [CI](https://github.com/We1chan/moonhid/actions/workflows/ci.yml) 在 wasm、wasm-gc、js、native 上执行 `moon check --deny-warn`、`moon build`、`moon test`，并检查格式、公开接口、CLI、网页和 hid-tools 对照；[Windows 工作流](https://github.com/We1chan/moonhid/actions/workflows/windows.yml) 以 CRLF 检出运行快速验收和 MSVC 完整验收 |
 | 6. 可运行示例 | `moon run src/cmd/main` 解码鼠标、键盘、手柄样例，`moon run src/cmd/scenarios` 运行四场景；本页 `mbt check` 代码块作为测试执行。[四场景示例](https://github.com/We1chan/moonhid/blob/main/docs/scenarios.md)、[示例数据](https://github.com/We1chan/moonhid/tree/main/examples) |
 | 7. 完整测试 | 148 个 MoonBit 测试在四后端运行，覆盖 HEX、条目、布局、解码、编码、Usage 访问、lint、构建器、声明、资源上限、模糊输入和七份真实描述符；Node 脚本测试 CLI、浏览器桥接与离线包，hid-tools 独立对照布局和编解码。[完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)、[模糊测试](https://github.com/We1chan/moonhid/blob/main/docs/fuzz-validation.md) |
-| 8. 发布到 mooncakes.io | [Mooncakes 0.6.4](https://mooncakes.io/docs/We1chan/moonhid@0.6.4) 用 RC1 发布，在仓库外独立安装后四后端 API 测试各通过 15 项。[复现步骤](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md#mooncakes-安装复测) |
+| 8. 发布到 mooncakes.io | [Mooncakes 0.6.5](https://mooncakes.io/docs/We1chan/moonhid@0.6.5) 用 RC1 发布，在仓库外独立安装后四后端 API 测试各通过 17 项。[复现步骤](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md#mooncakes-安装复测) |
 | 9. OSI 许可证 | Apache-2.0；核心按公开协议独立实现。TinyUSB 0.21.0 派生的两个模板及测试数据随附 MIT 许可全文与版权声明，实机数据注明采集来源。[LICENSE](https://github.com/We1chan/moonhid/blob/main/LICENSE)、[NOTICE](https://github.com/We1chan/moonhid/blob/main/NOTICE)、[第三方材料声明](https://github.com/We1chan/moonhid/blob/main/THIRD_PARTY_NOTICES.md)、[真实设备来源](https://github.com/We1chan/moonhid/blob/main/docs/real-devices.md) |
 
 AI 工具的分工、质量控制和纠错记录见 [AI 协作说明](https://github.com/We1chan/moonhid/blob/main/docs/ai-collaboration.md)。
