@@ -50,3 +50,25 @@ node scripts/check-public-docs.mjs --urls docs/acceptance-urls.txt
 正式交付入口为 [GitHub v0.6.5](https://github.com/We1chan/moonhid/releases/tag/v0.6.5)、
 [Mooncakes 0.6.5](https://mooncakes.io/docs/We1chan/moonhid@0.6.5) 和 [在线检查器](https://we1chan.github.io/moonhid/)。
 Release 附件提供预构建离线检查器、`SHA256SUMS.txt` 和发布验收机器记录。
+
+## 2026-12-20 实际交付验收
+
+发布提交为 `ddfb8c703ed008fc409cef50f8aac4d633c0dd09`，Mooncakes 返回 `200 OK`，
+[GitHub v0.6.5](https://github.com/We1chan/moonhid/releases/tag/v0.6.5) 已公开。
+Mooncakes 包用 `moonc v1.0.0-rc1+3c0520448` 从 `core.autocrlf=false` 的标签克隆发布，`moon publish` 在打包前后各运行一次 `moon check` 且零告警通过。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| 发布前 PR 与发布提交 CI | [PR #76](https://github.com/We1chan/moonhid/pull/76) 七项检查全绿；[发布提交 CI](https://github.com/We1chan/moonhid/actions/runs/50633847253) 的 wasm、wasm-gc、js、native 和最新工具链任务各 148/148，独立应用 `demo/keycheck` 四后端各 4/4 |
+| Windows MSVC 完整验收 | [Windows 验收](https://github.com/We1chan/moonhid/actions/runs/50633847306)，GitHub Windows 环境，CRLF 检出，`dirty: false`；PASS 28 / FAIL 0 / SKIP 0，native 测试、native CLI、键盘诊断与 hid-tools 对照均实际执行 |
+| 注册表独立安装 | Linux x64、rc1，仓库外新项目实际下载 0.6.5，无本地覆盖；四后端各 17/17，77 份源码、配置和许可文件与标签原始字节一致，见 [机器记录](registry-0.6.5-validation.json) |
+| 独立应用从注册表安装 | Windows、rc1，复制 `examples/keyboard-consumer` 到仓库外，不建工作区，`moon test --target js` 自动下载 0.6.5 后 4/4，`moon run` 依次输出 `pass`、`missing_C`、`error_rollover` |
+| 公开交付链接 | GitHub/Mooncakes 0.6.5、全部 11 个 Release 正文与 13 个额外入口，共 390 个来源、165 个不同 URL，0 失败、无缺失的注册表链接，见 [自动触发的公开文档 CI](https://github.com/We1chan/moonhid/actions/runs/50634206692) |
+| 离线包 | 从 `v0.6.5` 标签构建，19 个文件，包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`；从 GitHub 重新下载后 SHA-256 与 `SHA256SUMS.txt` 一致，离线服务检查通过 |
+| 线上检查器 | [Pages 部署](https://github.com/We1chan/moonhid/actions/runs/50633991768) 成功；线上 `index.html`、`app.js`、`moonhid-core.js` 均 HTTP 200，与离线包对应文件逐字节相同 |
+
+离线 ZIP SHA-256：
+
+```text
+c21ca1ea21a1051ca4a3539f0ef0064ab10e0de239b3fbbc2aea233add1cd649
+```

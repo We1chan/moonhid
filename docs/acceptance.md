@@ -104,6 +104,8 @@ JSON 报告包含 Git 提交、工作区是否有改动、平台、工具链预�
 
 ## Mooncakes 安装复测
 
+2026 年 12 月 20 日，0.6.5 由本页固定的 RC1 从发布标签发布。仓库外全新项目从注册表安装后，wasm、wasm-gc、js 和 native 的 API 测试各通过 17 项，
+77 份源码、配置和许可文件与标签原始字节一致，见 [机器记录](registry-0.6.5-validation.json) 和 [0.6.5 实际交付](release-0.6.5.md#2026-12-20-实际交付验收)。
 2026 年 12 月 9 日，0.6.4 由本页固定的 RC1 从发布标签发布。仓库外全新项目从注册表安装后，wasm、wasm-gc、js 和 native 的 API 测试各通过 15 项，
 73 份源码、配置和许可文件与标签原始字节一致，见 [机器记录](registry-0.6.4-validation.json) 和 [0.6.4 实际交付](release-0.6.4.md#2026-12-09-实际交付验收)。
 2026 年 11 月 27 日，0.6.3 由本页固定的 RC1 从发布标签发布。仓库外全新项目从注册表安装后，wasm、wasm-gc、js 和 native 的 API 测试各通过 14 项，
@@ -241,3 +243,10 @@ Xbox 42 帧独立期望、行号、坏帧后继续、长度与 ID、期望不匹
 注册表全新安装四后端各 15/15，73 份文件与标签原始字节一致；[公开链接检查](https://github.com/We1chan/moonhid/actions/runs/48113666553) 359 处 0 失败；
 [Pages 部署](https://github.com/We1chan/moonhid/actions/runs/48113311337) 与离线包逐字节一致。
 详见 [0.6.4 实际交付](release-0.6.4.md#2026-12-09-实际交付验收)。
+
+2026-12-20，0.6.5 以 MoonBit 1.0.0-rc1 发布（提交 `ddfb8c703ed008fc409cef50f8aac4d633c0dd09`），合入 [#74](https://github.com/We1chan/moonhid/pull/74)、[#75](https://github.com/We1chan/moonhid/pull/75)。
+[发布提交 CI](https://github.com/We1chan/moonhid/actions/runs/50633847253) 五项任务（含 `latest-toolchain`）各 148/148 零警告，独立应用 `demo/keycheck` 四后端各 4/4；
+[Windows 工作流](https://github.com/We1chan/moonhid/actions/runs/50633847306) 的 MSVC 完整验收 PASS 28 / FAIL 0 / SKIP 0；
+注册表全新安装四后端各 17/17，77 份文件与标签原始字节一致；[公开链接检查](https://github.com/We1chan/moonhid/actions/runs/50634206692) 390 处 0 失败；
+[Pages 部署](https://github.com/We1chan/moonhid/actions/runs/50633991768) 与离线包逐字节一致。
+详见 [0.6.5 实际交付](release-0.6.5.md#2026-12-20-实际交付验收)。
