@@ -48,7 +48,8 @@ node _build/js/release/build/cmd/moonhid/moonhid.js replay --keyboard examples/k
 | [按键读写](../src/access_test.mbt) | 左 Shift 同时可由位图和数组表示，`00 e1 04` 清除后应为 `00 00 04`，重复按下保持原字节 | 不能漏清数组，不能重复写入，不能改动相邻 A。另测一个没有空值但无需改动的数组 |
 | [组合测试](../src/keyboard_matrix_test.mbt) | 两种集合写法 × 六种页和区间组合 × 有无 ID × 五种固定帧。另用 32 个混合报告各做一次按下和释放 | 120 个解析输入和 64 次写操作，预期字节独立指定。0.6.4 的这 64 次操作中有 21 次不符 |
 | [状态机](../src/keyboard_test.mbt) | 逐项断言重复键、交错 ID、恢复、Null、非零逻辑下界、页混合、位图、坏帧和字段位置 | 可移植 MoonBit API 的语义和边界 |
-| [独立实现](../scripts/compare-keyboard.py) | hid-tools 0.12 独立编译描述符、提取字段和 Usage，Python 集合计算变化。遍历 256 个位图、32 个重叠布局状态和 72 个带 ID 的报告 | 360 个合成输入的键集合、诊断码、连续性和变化。错误策略由测试代码按手写规则判断 |
+| [独立实现](../scripts/compare-keyboard.py) | hid-tools 0.12 独立编译描述符、提取字段和 Usage，Python 集合计算变化。遍历 256 个位图、32 个重叠布局状态和 72 个带 ID 的报告 | 这 360 帧和下方新增的 10,704 帧逐一检查键集合、诊断码、连续性和变化。错误策略由测试代码按手写规则判断 |
+| [扩展回归](keyboard-audit.md) | 延迟 Usage Page 的双槽穷举和真实 Riitek 描述符 | 10,404 个双槽组合及 300 个合成报告 |
 | [CLI 与网页](../scripts/test-keyboard.mjs) | 独立给定预期后再比对两个入口，另有 [Chrome 交互](../scripts/test-inspector.mjs) | 两入口共享同一核心，入口一致性和独立实现对照分别记录 |
 
 安装 [验收环境](acceptance.md) 后，可在有原生编译器的环境复核全部目标。
@@ -61,4 +62,4 @@ python scripts/compare-keyboard.py js
 python scripts/compare-keyboard.py native
 ```
 
-上述数据全部为合成报告。独立实现对照使用常规声明顺序。延迟页声明、错误码的处理规则和严格模式由固定输入单独验证。没有连接或写入物理键盘，也不据此宣称完成 USB 认证。
+固定 CI 使用合成报告。[实物键盘与固件复核](keyboard-audit.md)另外覆盖 GIGABYTE 功能键实测、QMK 和 ZMK 固件布局及 Windows 键盘集合。各类证据分开记录。
