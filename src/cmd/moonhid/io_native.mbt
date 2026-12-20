@@ -17,3 +17,8 @@ fn write_stderr_bytes(message : Bytes) -> Unit {
     stderr_byte(byte.to_int())
   }
 }
+
+///|
+fn set_exit_status(status : Int32) -> Unit {
+  @env.exit(status)
+}

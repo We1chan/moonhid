@@ -86,7 +86,7 @@ Buffered Bytes 每个 Main item 的 `data_count` 为 1，`new_report` 将整段�
 
 “开关”指 Logical 0..1 的 Data Variable 元素，例如按钮和 LED。Array 元素的值落在范围外、
 超出 Usage 列表或选中 Usage ID 0（各 page 的“无事件”）时视为空。
-Array 的空值优先选不激活 Usage 的 0，再找可表示的范围外值、超出 Usage 列表的范围内值或映射到 Usage ID 0 的值。
+Array 优先使用逻辑范围内映射到 Usage ID 0 的第一个选择值，避免严格回放将库生成的空槽判为异常。没有显式空槽时，依次尝试不激活 Usage 的 0、可表示的范围外值、超出 Usage 列表的范围内值。
 如果所有选择器都会激活 Usage，初始化保留零位，此时报告可能已有按下的键。
 
 - `set_usages` 对开关写 1；否则把 Usage 的选择值写入首个列出该 Usage 的 Array 中第一个空元素。

@@ -6,7 +6,8 @@ MoonHID 是以 MoonBit 为核心的通用 HID 描述符生成、报告编解码�
 从 GitHub 的 `main` 分支复现当前源码验收。执行 `moon update` 和 `node scripts/test-keyboard.mjs js`，检查 A+C、缺 C 和按键溢出的不同结果。也可[在线运行合成故障样例](https://we1chan.github.io/moonhid/#keyboard)。
 
 - 以 11 月末 `d58d190` 为基线，12 月的 0.6.4 已完成延迟页声明和反向区间修正。后续 main 新增位图与数组共用按键的读写修复、键盘逐帧诊断、错误恢复、CLI 和网页回放。
-- [键盘复核步骤](keyboard.md)给出固定输入、退出码、位置与预期变化，涵盖 120 组描述符输入、64 次读写检查与 360 帧独立对照。[核心实现](../src/keyboard.mbt)和[测试](../src/keyboard_test.mbt)均为 MoonBit。
+- [键盘复核步骤](keyboard.md)给出固定输入、退出码、位置与预期变化，涵盖 120 组描述符输入、64 次读写检查与 11,064 帧独立对照。[核心实现](../src/keyboard.mbt)和[测试](../src/keyboard_test.mbt)均为 MoonBit。
+- [十二月实物与固件复核](keyboard-audit.md)说明真实键盘样本、上游固件、Windows 接口和各自的验证范围。运行 `node scripts/test-consumer.mjs js` 可直接检查[独立应用](../examples/keyboard-consumer/README.md)。
 - 已发布的 Mooncakes 与 GitHub Release 仍是 **0.6.4**，对应标签 `v0.6.4`。以下安装命令只用于复核该历史版本，不包含新诊断 API。
 
 ```sh
@@ -81,13 +82,13 @@ node scripts/acceptance.mjs --quick
 
 完整模式按顺序检查文档、第三方声明与公开链接检查器反例、四后端无警告检查与测试、wasm/js 四场景演示、browser bridge、WebHID 模拟、
 教学与 Xbox 42 帧回放、JS 文件 CLI、标准报告案例、固件 CI、离线打包与服务。
-JS 键盘诊断与浏览器一致性检查在快速模式和完整模式中均执行。native 文件 CLI、native 标准案例、native 键盘诊断、三项 hid-tools 对照和 Chrome DOM 依赖相应环境。
+独立应用、JS 键盘诊断与浏览器一致性检查在快速模式和完整模式中均执行。native 文件 CLI、native 标准案例、native 键盘诊断、三项 hid-tools 对照和 Chrome DOM 依赖相应环境。
 `--quick` 仅执行 wasm/js 后端，跳过 native CLI、native 标准案例、native 键盘诊断和需要 native 的 hid-tools 编码对照。
 
 终端最后显示“步骤 / 结果 / 用时 / 是否必需”的表及汇总，例如依赖齐全的完整模式：
 
 ```text
-汇总：PASS 27 / FAIL 0 / SKIP 0
+汇总：PASS 28 / FAIL 0 / SKIP 0
 报告：_build/acceptance-report.json
 ```
 
@@ -163,7 +164,7 @@ encode 输出 `02 00 04 06 00 00 00 00`；decode 返回 JSON v2，Left Shift = 1
 | 4. README 可复现 | README 说明目标、安装、API 示例和运行方式；本页给出安装与一键验收 | [README](../README.md)、[环境与安装](#环境与安装)、[一键验收](#一键验收) |
 | 5. 持续集成 | 四后端执行无警告检查、构建、测试，另含格式、公开接口、CLI、网页、hid-tools 对照、Windows CRLF 快速验收和 MSVC 完整验收 | [CI 配置](../.github/workflows/ci.yml)、[Windows 配置](../.github/workflows/windows.yml)、[运行记录](https://github.com/We1chan/moonhid/actions) |
 | 6. 可运行示例 | 样例解码、四场景入口、文件 CLI 演示链和网页检查器 | [四场景演示](#四场景演示)、[文件 CLI 演示链](#文件-cli-演示链)、[示例数据](https://github.com/We1chan/moonhid/tree/main/examples) |
-| 7. 完整测试 | 141 个 MoonBit 测试在四后端运行，另有 CLI、bridge、离线包、Chrome DOM 与 hid-tools 独立对照 | [完整报告案例](report-cases.md)、[模糊测试](fuzz-validation.md)、[脚本](../scripts/acceptance.mjs) |
+| 7. 完整测试 | 148 个 MoonBit 测试在四后端运行，另有 CLI、bridge、离线包、Chrome DOM 与 hid-tools 独立对照 | [完整报告案例](report-cases.md)、[模糊测试](fuzz-validation.md)、[脚本](../scripts/acceptance.mjs) |
 | 8. 发布到 mooncakes.io | 当前发布版 0.6.4 用 RC1 发布，在仓库外独立安装后四后端 API 测试各 15/15 | [Mooncakes 0.6.4](https://mooncakes.io/docs/We1chan/moonhid@0.6.4)、[安装复测](#mooncakes-安装复测) |
 | 9. OSI 许可证 | Apache-2.0，公开协议独立实现；TinyUSB 0.21.0 派生的 `consumer` / `vendor` 模板及测试数据随附 MIT 许可全文与版权声明，实机数据注明采集来源；`check-notices.mjs` 在 CI 中检查声明完整 | [LICENSE](../LICENSE)、[NOTICE](../NOTICE)、[第三方材料声明](../THIRD_PARTY_NOTICES.md)、[真实来源](real-devices.md) |
 

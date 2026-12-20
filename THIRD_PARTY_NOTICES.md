@@ -85,6 +85,13 @@ MoonHID 不主张对这些字节拥有权利，Apache-2.0 授权也不涉及设�
 `examples/device-cases/xbox-bluetooth-descriptor.hex` 是本项目根据观测到的位布局编写的参考描述符，不是设备原始描述符。
 Apple、Xbox 等名称是各自权利人的商标，这里只用来标明数据来源。
 
+### 十二月键盘验证材料
+
+- [sigrok-dumps 的 Riitek RT-MWK01 样本](https://github.com/sigrokproject/sigrok-dumps/tree/0ad13477abc959d37fc9a5acbd23901c371c9c76/usb/hid/keyboard_mouse_combo/riitek_rt-mwk01)由 Uwe Hermann 等上游贡献者提供。[上游许可声明](https://github.com/sigrokproject/sigrok-dumps/blob/0ad13477abc959d37fc9a5acbd23901c371c9c76/README)将没有另行标注的采样文件置于公有领域。仓库仅在 `examples/keyboard/riitek.hex` 保存从该采样重建的 63 字节设备接口定义。设备厂商可能享有的权利不在本项目许可范围内。
+- [kernelb00t 的 GIGABYTE Aorus 16X ASG 功能键测试](https://github.com/blmhemu/opengigabyte/issues/17)于 2026-12-20 复核。原帖及记录归原作者和相应权利人，未见独立数据许可证。扩展验证仅在运行时对照指定描述符和 12 帧测试数据，仓库不分发原帖或报告。
+- `scripts/probe-windows-keyboard.py` 的 2026-12-20 验证使用本机 USB 键盘集合的 Windows 预解析数据，运行时通过 HIDAPI 0.15.0 重建布局。仅公开汇总计数。没有收录设备路径、序列号、厂商固件、原始布局或用户输入。
+- `src/keyboard_devices_test.mbt` 复用上表中的 A–G。新编写的按键组合和数值断言由本项目提供。
+
 ## 3. 本项目编写的样例
 
 下列材料由本项目编写，按 Apache-2.0 发布：
@@ -96,7 +103,7 @@ Apple、Xbox 等名称是各自权利人的商标，这里只用来标明数据�
 ## 4. 规范与参考资料
 
 - USB-IF《Device Class Definition for HID 1.11》和《HID Usage Tables》：解析与编解码按规范独立实现，仓库不包含规范文本。
-  `src/keyboard.mbt` 的错误码参考 [HID Usage Tables 1.5 第 10 节](https://www.usb.org/sites/default/files/hut1_5.pdf#page=90)，`examples/keyboard/` 和键盘对照输入均为本项目合成。
+  `src/keyboard.mbt` 的错误码参考 [HID Usage Tables 1.5 第 10 节](https://www.usb.org/sites/default/files/hut1_5.pdf#page=90)，`examples/keyboard/` 中的按键样例由本项目合成，Riitek 描述符来源见第 2 节。
   `web/app.js` 和文档中少量 Usage 名称（如 `Left Shift`、`Caps Lock`）沿用 Usage Tables 的命名，用作标识。
 - README 的功能对比表引用 Windows `hidpi.h`、hid-tools、TinyUSB、usbd-hid、Microsoft Waratah、HIDAPI 和 node-hid 的公开接口名称与文档链接，不包含它们的代码。
 - Linux 内核 HID 文档只作为链接引用。
@@ -110,6 +117,13 @@ Apple、Xbox 等名称是各自权利人的商标，这里只用来标明数据�
 | [hid-tools](https://gitlab.freedesktop.org/libevdev/hid-tools) | 0.12 | GPL-2.0（以上游 `COPYING` 为准） | `scripts/compare-hid-tools.py`、`scripts/compare-codec-hid-tools.py` 与 `scripts/compare-keyboard.py` 作为独立进程调用它做对照；仓库不复制其代码，`docs/hid-tools-comparison.json` 是对照运行记录 |
 | [HIDAPI](https://github.com/libusb/hidapi) | 运行环境中安装的版本 | 上游 `LICENSE`：BSD、GPLv3 与原始 HIDAPI 许可三选一 | `scripts/probe-hidapi.mjs` 在临时目录中链接系统库，只检查链接与版本，不打开设备 |
 | Node.js 22+、Python 3、Google Chrome | 运行环境中安装的版本 | 各自的许可 | 运行脚本、对照与浏览器测试 |
+
+### 外部固件布局对照
+
+`scripts/keyboard_sources.py` 和 `scripts/compare-keyboard.py` 的扩展模式只在运行时读取以下上游文件。仓库不收录其代码、头文件或展开字节。配置按固定版本解析，测试只对照键盘集合，未构建整套固件。
+
+- [QMK V-USB](https://github.com/qmk/qmk_firmware/blob/8c04f471f6ddb0aefb06230c090d297ef00cfdda/tmk_core/protocol/vusb/vusb.c) 和 [报告定义](https://github.com/qmk/qmk_firmware/blob/8c04f471f6ddb0aefb06230c090d297ef00cfdda/tmk_core/protocol/report.h)，Jun Wako 和 QMK 贡献者，GPL-2.0-or-later，以各文件头为准。
+- [ZMK HID 声明](https://github.com/zmkfirmware/zmk/blob/603bc3c75759ae59ead26d7e772f91157833a2e8/app/include/zmk/hid.h) 和 [Usage 定义](https://github.com/zmkfirmware/zmk/blob/603bc3c75759ae59ead26d7e772f91157833a2e8/app/include/dt-bindings/zmk/hid_usage.h)，Copyright (c) 2020 The ZMK Contributors，MIT。
 
 ## 维护规则
 

@@ -41,6 +41,8 @@ jobs:
         run: moon build --target ${{ matrix.target }}
       - name: Test
         run: moon test --target ${{ matrix.target }}
+      - name: Test independent keyboard client
+        run: node scripts/test-consumer.mjs ${{ matrix.target }}
       - name: Run device examples
         run: |
           moon run src/cmd/main --target ${{ matrix.target }}
@@ -84,6 +86,7 @@ jobs:
         if: matrix.target == 'wasm'
         run: |
           moon fmt --check
+          moon -C examples/keyboard-consumer fmt --check
           moon info
           moon info --target native
           git diff --exit-code -- '*.mbti'
@@ -97,6 +100,9 @@ jobs:
           python -m pip install hid-tools==0.12
           python scripts/compare-hid-tools.py
           python scripts/compare-codec-hid-tools.py
+      - name: Check 11064 keyboard frames including every late-page pair
+        if: matrix.target == 'js'
+        run: |
           python scripts/compare-keyboard.py js
           python scripts/compare-keyboard.py native
       - name: Verify inspector DOM in headless Chrome

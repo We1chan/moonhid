@@ -122,3 +122,47 @@ test "keyboard tracker excludes padding, bytes and non-keyboard controls" {
   )
   assert_eq(key_frame(wide, b"\x02").keys, None)
 }
+
+///|
+test "unreachable keyboard usages cannot turn a consumer report into a keyboard" {
+  // The only reachable selectors/slots are on the Consumer page.
+  for
+    desc in [
+      "05 0c 09 e9 0b 04 00 07 00 15 00 25 01 75 08 95 01 81 02", "05 0c 09 e9 09 ea 0b 04 00 07 00 15 00 25 01 75 08 95 01 81 00",
+    ] {
+    let tracker = @moonhid.KeyboardTracker::new(compile(desc), strict=true)
+    assert_true(tracker.inspect(b"\x01") is Err({ code: "not_keyboard", .. }))
+  }
+  // An Array can select beyond Report Count; a Variable cannot.
+  let mixed = @moonhid.KeyboardTracker::new(
+    compile("05 0c 09 e9 09 ea 0b 04 00 07 00 15 00 25 02 75 08 95 01 81 00"),
+  )
+  assert_eq(key_frame(mixed, b"\x01").keys, Some([]))
+  assert_eq(key_frame(mixed, b"\x02").pressed, [4])
+}
+
+///|
+test "initialize and clear prefer mapped keyboard empties in strict replay" {
+  for
+    (desc, idle, down) in [
+      ("05 07 09 04 09 00 15 00 25 02 75 08 95 01 81 00", b"\x01", b"\x00"),
+      ("05 07 19 00 29 06 15 01 25 07 75 08 95 01 81 00", b"\x01", b"\x05"),
+      ("05 07 09 04 09 00 15 fe 25 00 75 08 95 01 81 00", b"\xff", b"\xfe"),
+    ] {
+    let layout = compile(desc)
+    let tracker = @moonhid.KeyboardTracker::new(layout, strict=true)
+    let empty = ok_bytes(@moonhid.new_report(layout, @moonhid.Input, 0))
+    assert_eq(empty, idle)
+    assert_eq(key_frame(tracker, empty).keys, Some([]))
+    assert_eq(
+      @moonhid.set_usages(layout, @moonhid.Input, empty, [usage(7, 4)]),
+      Ok(down),
+    )
+    assert_eq(key_frame(tracker, down).pressed, [4])
+    let cleared = ok_bytes(
+      @moonhid.clear_usages(layout, @moonhid.Input, down, [usage(7, 4)]),
+    )
+    assert_eq(cleared, idle)
+    assert_eq(key_frame(tracker, cleared).released, [4])
+  }
+}

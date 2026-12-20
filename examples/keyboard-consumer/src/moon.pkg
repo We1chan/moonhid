@@ -1,0 +1,5 @@
+import {
+  "We1chan/moonhid" @hid,
+}
+
+pkgtype(kind: "executable")

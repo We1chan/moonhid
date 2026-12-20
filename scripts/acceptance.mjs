@@ -147,6 +147,7 @@ async function main() {
     nodeStep('cli-js', '文件 CLI js', 'test-cli.mjs', ['js'], { needs: ['toolchain'] }),
     nodeStep('compat-js', '标准报告案例 js', 'test-compatibility.mjs', ['js'], { needs: ['toolchain'] }),
     nodeStep('keyboard-js', '键盘诊断与浏览器对照 js', 'test-keyboard.mjs', ['js'], { needs: ['toolchain'] }),
+    nodeStep('consumer-js', '独立键盘应用 js', 'test-consumer.mjs', ['js'], { needs: ['toolchain'] }),
     nodeStep('firmware', '固件 CI js', 'firmware-ci.mjs', ['js'], { needs: ['toolchain'] }),
     nodeStep('package', '打包离线检查器', 'package-inspector.mjs', [], { needs: ['web-build'] }),
     nodeStep('offline', '离线包与服务', 'test-offline.mjs', [], { needs: ['package'] }),

@@ -60,6 +60,29 @@ fn keyboard_error(id : Int32) -> String? {
 }
 
 ///|
+// A trailing Usage outside the Variable count or the Array selector range
+// has no representation in this report. Walk spans without expanding them.
+fn keyboard_field(field : Field) -> Bool {
+  let mut remaining = if (field.flags & 2) == 0 {
+    field.logical_max - field.logical_min + 1L
+  } else if is_switch(field) {
+    field.count.to_int64()
+  } else {
+    return false
+  }
+  for span in field.usage_spans {
+    if remaining <= 0L {
+      return false
+    }
+    if span.page == 7 {
+      return true
+    }
+    remaining = remaining - (span.max - span.min + 1).to_int64()
+  }
+  false
+}
+
+///|
 /// Decode one complete Input wire report. A transport error invalidates all
 /// baselines. A keyboard error breaks continuity only for this report ID.
 pub fn KeyboardTracker::inspect(
@@ -86,8 +109,7 @@ pub fn KeyboardTracker::inspect(
     if value.field_index != last_field {
       last_field = value.field_index
       let field = fields[last_field]
-      keyboard = (value.is_array || is_switch(field)) &&
-        field.usage_spans.any(span => span.page == 7)
+      keyboard = keyboard_field(field)
       found = found || keyboard
     }
     if !keyboard || value.is_null {

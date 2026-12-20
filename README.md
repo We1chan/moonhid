@@ -18,6 +18,9 @@ node scripts/test-keyboard.mjs js
 
 上述脚本用 Node.js 22+ 和 MoonBit 构建 CLI 与网页核心，验证三种退出码和逐帧结果。无需键盘硬件。
 
+[十二月验收与实物键盘复核](https://github.com/We1chan/moonhid/blob/main/docs/keyboard-audit.md)列出了每个后端的 11,064 帧独立对照、上游实测与本机 Windows 布局验证。
+[独立组合键检查应用](https://github.com/We1chan/moonhid/blob/main/examples/keyboard-consumer/README.md)可用 `node scripts/test-consumer.mjs js` 单独运行。
+
 **验收入口**使用 [`toolchain.json`](https://github.com/We1chan/moonhid/blob/main/toolchain.json) 固定的 MoonBit 1.0 RC1。
 在仓库根目录运行 `moon update`，再运行 `node scripts/acceptance.mjs`（快速模式加 `--quick`）。
 复现步骤、完整输出与证据：[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md)。
@@ -749,7 +752,7 @@ hid-tools 对照还独立放置按键、按钮与轴值，检查 Usage 级编码
 | 4. README 可复现 | 本页说明目标、安装、API 示例、快速运行和命令行工具；一键验收脚本复现全部检查。[安装](#安装)、[API 示例](#api-示例)、[快速运行](#快速运行)、[验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md) |
 | 5. 持续集成 | [CI](https://github.com/We1chan/moonhid/actions/workflows/ci.yml) 在 wasm、wasm-gc、js、native 上执行 `moon check --deny-warn`、`moon build`、`moon test`，并检查格式、公开接口、CLI、网页和 hid-tools 对照；[Windows 工作流](https://github.com/We1chan/moonhid/actions/workflows/windows.yml) 以 CRLF 检出运行快速验收和 MSVC 完整验收 |
 | 6. 可运行示例 | `moon run src/cmd/main` 解码鼠标、键盘、手柄样例，`moon run src/cmd/scenarios` 运行四场景；本页 `mbt check` 代码块作为测试执行。[四场景示例](https://github.com/We1chan/moonhid/blob/main/docs/scenarios.md)、[示例数据](https://github.com/We1chan/moonhid/tree/main/examples) |
-| 7. 完整测试 | 141 个 MoonBit 测试在四后端运行，覆盖 HEX、条目、布局、解码、编码、Usage 访问、lint、构建器、声明、资源上限、模糊输入和七份真实描述符；Node 脚本测试 CLI、浏览器桥接与离线包，hid-tools 独立对照布局和编解码。[完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)、[模糊测试](https://github.com/We1chan/moonhid/blob/main/docs/fuzz-validation.md) |
+| 7. 完整测试 | 148 个 MoonBit 测试在四后端运行，覆盖 HEX、条目、布局、解码、编码、Usage 访问、lint、构建器、声明、资源上限、模糊输入和七份真实描述符；Node 脚本测试 CLI、浏览器桥接与离线包，hid-tools 独立对照布局和编解码。[完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)、[模糊测试](https://github.com/We1chan/moonhid/blob/main/docs/fuzz-validation.md) |
 | 8. 发布到 mooncakes.io | [Mooncakes 0.6.4](https://mooncakes.io/docs/We1chan/moonhid@0.6.4) 用 RC1 发布，在仓库外独立安装后四后端 API 测试各通过 15 项。[复现步骤](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md#mooncakes-安装复测) |
 | 9. OSI 许可证 | Apache-2.0；核心按公开协议独立实现。TinyUSB 0.21.0 派生的两个模板及测试数据随附 MIT 许可全文与版权声明，实机数据注明采集来源。[LICENSE](https://github.com/We1chan/moonhid/blob/main/LICENSE)、[NOTICE](https://github.com/We1chan/moonhid/blob/main/NOTICE)、[第三方材料声明](https://github.com/We1chan/moonhid/blob/main/THIRD_PARTY_NOTICES.md)、[真实设备来源](https://github.com/We1chan/moonhid/blob/main/docs/real-devices.md) |
 
