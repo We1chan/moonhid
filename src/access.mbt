@@ -90,20 +90,8 @@ fn array_usage(field : Field, value : Int64) -> Usage? {
 }
 
 ///|
-/// The value written to an empty Array element: 0 when it selects nothing,
-/// then a representable out-of-range value, otherwise an in-range selector
-/// past the Usage list or mapped to Usage ID 0 ("no event").
+/// Prefer an explicit No Event selector over an implicit empty slot.
 fn array_empty_value(field : Field) -> Int64? {
-  if array_usage(field, 0L) is None {
-    return Some(0L)
-  }
-  if outside_value(field) is Some(value) {
-    return Some(value)
-  }
-  let after = field.logical_min + usage_count(field.usage_spans).to_int64()
-  if after <= field.logical_max {
-    return Some(after)
-  }
   let mut index = 0L
   for span in field.usage_spans {
     if span.min == 0 {
@@ -114,7 +102,18 @@ fn array_empty_value(field : Field) -> Int64? {
     }
     index = index + (span.max - span.min + 1).to_int64()
   }
-  None
+  if array_usage(field, 0L) is None {
+    return Some(0L)
+  }
+  if outside_value(field) is Some(value) {
+    return Some(value)
+  }
+  let after = field.logical_min + index
+  if after <= field.logical_max {
+    Some(after)
+  } else {
+    None
+  }
 }
 
 ///|
