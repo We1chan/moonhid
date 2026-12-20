@@ -70,7 +70,8 @@ def check_case(cli, tmp, name, descriptor, report_id, wires):
     rows = result.stdout.splitlines()
     exit_code = 1 if any(issues for _, issues in expected) else 0
     if result.returncode != exit_code or len(rows) != len(wires):
-        raise AssertionError(f"{name}: bad exit or frame count: {result.stderr}")
+        raise AssertionError(f"{name}: exit {result.returncode}/{exit_code}, "
+                             f"rows {len(rows)}/{len(wires)}: {result.stderr}")
     previous = None
     if name == "late-page" and sum(keys is None for keys, _ in expected) != 603:
         raise AssertionError("Expected 603 error pairs out of 102 squared")

@@ -70,3 +70,4 @@ python scripts/probe-windows-keyboard.py C:/tools/hidapi/x64/hidapi.dll
 - 只有 Variable 实际元素或 Array 逻辑选择范围内可到达的键盘用途才参与识别。一个只有媒体键的报告即使在末尾多写了键盘 Usage，也应返回 `not_keyboard`。
 - 初始化和清空 Array 优先选用声明中可表示的 Usage ID 0。此前在合法空槽为 1 的样例上写出了 255，严格模式会把它当作范围外值。已加入带符号下界和非零下界的[回归测试](../src/keyboard_test.mbt)。
 - [命令行与浏览器对照](../scripts/test-keyboard.mjs)交错回放 ID 1 和 255。键盘状态只列页 7，整帧断言还检查媒体键。键盘故障只中断一个 ID，长度错误会重置所有基线。
+- [慢速管道测试](../scripts/test-keyboard.mjs)分别向 CLI 输入 2,048 帧溢出和 2,048 帧不匹配数据，延迟读取输出。逐行核对序号、JSON 和匹配状态，保留退出码 1 和 3。

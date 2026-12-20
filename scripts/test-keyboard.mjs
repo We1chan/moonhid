@@ -1,6 +1,8 @@
 // The expectations here are handwritten, not serialized from MoonHID.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,7 +47,35 @@ function check(desc, frames, expect, exit, mode = '--keyboard') {
     diagnostic ? { line, diagnostic } : { line, wire_hex, keyboard }));
   return { rows, stderr: result.stderr };
 }
+// A nonzero exit must preserve all JSONL lines, even if the caller delays
+// draining a pipe. Force more data than the pipe can buffer on Linux.
+async function checkSlowReader(code, wire) {
+  const count = 2048;
+  writeFileSync(join(scratch, 'd.hex'), late);
+  writeFileSync(join(scratch, 'f.txt'), (wire + '\n').repeat(count));
+  writeFileSync(join(scratch, 'e.jsonl'), '{"active":[]}\n'.repeat(count));
+  const args = ['replay', '--keyboard', 'd.hex', 'f.txt', '--expect', 'e.jsonl'];
+  const child = spawn(target === 'js' ? process.execPath : cli,
+    target === 'js' ? [cli, ...args] : args, {cwd: scratch, timeout: 30000});
+  const closed = once(child, 'close');
+  const chunks = [];
+  child.stderr.resume();
+  await delay(500);
+  child.stdout.on('data', data => chunks.push(data));
+  const [status] = await closed;
+  assert.equal(status, code);
+  const lines = Buffer.concat(chunks).toString('utf8').split(/\r?\n/);
+  assert.equal(lines.pop(), '');
+  assert.equal(lines.length, count);
+  for (const [index, text] of lines.entries()) {
+    const row = JSON.parse(text);
+    assert.equal(row.line, index + 1);
+    assert.equal(row.matched, code === 1 ? null : false);
+  }
+}
 try {
+  await checkSlowReader(1, '03 01 01');
+  await checkSlowReader(3, '03 04 06');
   const clean = check(late, read('valid.txt'), expected, 0);
   assert.equal(clean.stderr, '');
   assert.ok(clean.rows.every(r => r.matched && r.report_id === 3));

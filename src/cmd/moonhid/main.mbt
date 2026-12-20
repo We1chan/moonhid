@@ -473,7 +473,7 @@ fn main {
     Ok(command) => command
     Err(message) => {
       write_stderr("\{message}\n\{usage()}\n")
-      @sys.exit(2)
+      set_exit_status(2)
       return
     }
   }
@@ -483,12 +483,12 @@ fn main {
         println(output)
       }
       if status != 0 {
-        @sys.exit(status)
+        set_exit_status(status)
       }
     }
     Err(error) => {
       write_stderr("\{error.code} @\{error.offset}: \{error.message}\n")
-      @sys.exit(1)
+      set_exit_status(1)
     }
   }
 }
