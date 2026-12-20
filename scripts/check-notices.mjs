@@ -50,6 +50,21 @@ const expansion = fences.find(text => text.startsWith('05 0c '))?.trim().split('
 assert.deepEqual(expansion, [(await read('examples/codec/consumer.hex')).trim(), (await read('examples/codec/vendor.hex')).trim()],
   'The recorded TinyUSB expansion must equal examples/codec/consumer.hex and vendor.hex.');
 
+const capture = 'examples/keyboard/riitek.hex';
+const bytes = (await read(capture)).trim();
+assert.match(bytes, /^(?:[0-9a-f]{2} ){62}[0-9a-f]{2}$/);
+assert.equal(createHash('sha256').update(Buffer.from(bytes.replaceAll(' ', ''), 'hex')).digest('hex'),
+  '3afd1d5a83675f2bb063b1bad22aaebdb28049fc477adccff2263500c9eef01b');
+for (const entry of [capture, '0ad13477abc959d37fc9a5acbd23901c371c9c76', '公有领域',
+  'blmhemu/opengigabyte/issues/17', '8c04f471f6ddb0aefb06230c090d297ef00cfdda',
+  '603bc3c75759ae59ead26d7e772f91157833a2e8', 'GPL-2.0-or-later', 'The ZMK Contributors']) {
+  assert.ok(thirdParty.includes(entry), 'Missing keyboard source notice: ' + entry);
+}
+for (const file of ['scripts/keyboard_sources.py', 'scripts/compare-keyboard.py',
+  'scripts/probe-windows-keyboard.py', 'src/keyboard_devices_test.mbt']) {
+  assert.ok((await read(file)).includes('THIRD_PARTY_NOTICES.md'), 'Missing attribution pointer in ' + file);
+}
+
 // A new source or data file that names TinyUSB has to be registered in the notice too.
 const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src', 'examples', 'web', 'scripts'], { cwd: root, encoding: 'utf8' })
   .split('\0').filter(path => path && !path.endsWith('.md') && path !== 'scripts/check-notices.mjs');
