@@ -54,7 +54,8 @@ moon version --all
 验收脚本会把找到的二进制目录传给子进程，文件路径和命令参数通过 argv 传递，不拼接 shell 命令。
 完整模式的 native 编译器使用 macOS Command Line Tools 或 Linux 系统 C 工具链；Windows 需要 Visual Studio Build Tools 的 C++ 工具与 Windows SDK。
 建议在 Developer PowerShell 中运行。若同时装有 MinGW 且工具链误选了 gcc，可在已配置 MSVC 和 SDK 的终端设置 `$env:MOON_CC = (Get-Command cl.exe).Source`。
-验收脚本依次检测（`MOON_CC`、`PATH` 中的 `cl.exe`、`vswhere`）。Windows 未检测到 MSVC 时，完整模式测试 wasm、wasm-gc、js，
+验收脚本与 `moon` 的选择一致，依次检测 `MOON_CC`、Visual Studio 开发者终端（`VCINSTALLDIR` 与 `PATH` 中的 `cl.exe`）和 `vswhere`。
+`PATH` 中单独的 `cl.exe`（例如 CUDA 附带的）不会被 `moon` 使用，不算检测到 MSVC。Windows 未检测到 MSVC 时，完整模式测试 wasm、wasm-gc、js，
 并把 native 测试、native CLI、native 标准案例、native 键盘对照和 hid-tools 编码对照标为 SKIP，在输出开头和报告的 `native_skip_reason` 中说明原因。
 [Windows 工作流](https://github.com/We1chan/moonhid/actions/workflows/windows.yml) 在 GitHub 的 Windows 环境用 MSVC 运行完整验收，要求所有步骤 PASS。
 
