@@ -27,6 +27,6 @@ moon test -p demo/keycheck --target js
 moon run client/src --target js
 ```
 
-两个模块由临时工作区连接，用来检查当前源码。依赖约束中的 0.6.6 对应当前库的模块元数据。
-要从注册表验证 0.6.6，可在工作区外的独立应用目录直接运行 `moon test --target js` 或 `moon run src --target js`，moon 会从 Mooncakes 下载该版本。此应用没有发布到 Mooncakes。
+两个模块由临时工作区连接，用来检查当前源码。依赖约束中的 0.6.7 对应当前库的模块元数据。
+要从注册表验证 0.6.7，可在工作区外的独立应用目录直接运行 `moon test --target js` 或 `moon run src --target js`，moon 会从 Mooncakes 下载该版本。此应用没有发布到 Mooncakes。
 应用的 [源码](src/main.mbt) 和 [测试](src/cycle_wbtest.mbt) 均按根目录 Apache-2.0 许可提供。
