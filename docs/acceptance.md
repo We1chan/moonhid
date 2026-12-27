@@ -106,7 +106,7 @@ JSON 报告包含 Git 提交、工作区是否有改动、平台、工具链预�
 
 ## Mooncakes 安装复测
 
-0.6.6 使用 [18 项公开 API 测试](registry-api-test.mbt.txt)，覆盖跨模块声明、构造和复用 `DescriptorBuilder` 和 `KeyboardTracker`。
+2026 年 12 月 27 日，使用 RC3 在仓库外新建 Linux 项目，从 Mooncakes 下载 0.6.6。四个后端各通过 [18 项公开 API 测试](registry-api-test.mbt.txt)，覆盖跨模块声明、构造和复用 `DescriptorBuilder` 和 `KeyboardTracker`。77 份文件与标签原始字节一致，见 [机器记录](registry-0.6.6-validation.json) 和 [0.6.6 实际交付](release-0.6.6.md#2026-12-27-实际交付验收)。
 
 2026 年 12 月 20 日，0.6.5 由当时固定的 RC1 从发布标签发布。仓库外全新项目从注册表安装后，wasm、wasm-gc、js 和 native 的 API 测试各通过 17 项，
 77 份源码、配置和许可文件与标签原始字节一致，见 [机器记录](registry-0.6.5-validation.json) 和 [0.6.5 实际交付](release-0.6.5.md#2026-12-20-实际交付验收)。
@@ -254,3 +254,8 @@ Xbox 42 帧独立期望、行号、坏帧后继续、长度与 ID、期望不匹
 注册表全新安装四后端各 17/17，77 份文件与标签原始字节一致；[公开链接检查](https://github.com/We1chan/moonhid/actions/runs/50634206692) 390 处 0 失败；
 [Pages 部署](https://github.com/We1chan/moonhid/actions/runs/50633991768) 与离线包逐字节一致。
 详见 [0.6.5 实际交付](release-0.6.5.md#2026-12-20-实际交付验收)。
+
+2026-12-27，[PR #78](https://github.com/We1chan/moonhid/pull/78) 合入后，以 `moonc v1.0.0-rc3+59b6157b9` 发布 [0.6.6](https://github.com/We1chan/moonhid/releases/tag/v0.6.6)。
+[四后端 CI](https://github.com/We1chan/moonhid/actions/runs/52130634789) 每端通过 148 项库测试和 4 项独立应用测试。
+[Windows MSVC](https://github.com/We1chan/moonhid/actions/runs/52130634496) 完整验收通过 28 项，无失败或跳过。
+注册表安装、离线附件和线上检查器的核对结果见 [0.6.6 实际交付](release-0.6.6.md#2026-12-27-实际交付验收)。
