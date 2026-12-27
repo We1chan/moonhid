@@ -39,7 +39,7 @@ Warning 不使编译、JSON 导出或 bridge 的 `ok` 变为失败。
 Collection 对象含 `descriptor_offset`、`end_offset`（对应 End Collection 的字节位置）、
 `collection_type`、`usage`、`parent_index`、`string_spans`、`designator_spans`、`alternate_usages`。根集合的 `parent_index` 为 `null`。
 Usage 为 `{ "page": integer, "id": integer }`；缺少 Usage 时为 `null`。
-所有索引从 0 开始；数组长度、位宽等限制见 README。
+所有索引从 0 开始；数组长度、位宽等限制见 [支持范围与边界](limits.md)。
 
 Usage 区间为 `{ "page": integer, "min": integer, "max": integer }`，端点包含在内，
 `usage_count` 是区间长度之和。单项 Usage 使用 min=max；区间按声明顺序保留，

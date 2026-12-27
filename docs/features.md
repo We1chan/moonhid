@@ -9,7 +9,7 @@ MoonHID 为 MoonBit 提供可组合的通用 HID 报告工具库。
 
 功能范围参照三类成熟库确定：报告解析库（Windows `hidpi.h`、hid-tools）、
 设备端描述符库（TinyUSB、Rust usbd-hid、Microsoft Waratah）和设备通信库（HIDAPI、node-hid）。
-逐项对比见 [README](../src/README.mbt.md#与成熟-hid-库的功能对比)，接口对应关系见 [编解码文档](codec.md)。
+逐项对比见 [功能对比](comparison.md)，接口对应关系见 [编解码文档](codec.md)。
 
 ## 当前核心能力
 
@@ -59,7 +59,7 @@ MoonHID 为 MoonBit 提供可组合的通用 HID 报告工具库。
   物理量换算返回双精度值，不做单位制之间的转换（例如英寸到厘米），也不包含完整 Usage 名称数据库。
 - Usage 级接口要求 Usage 在报告中唯一；共用 Usage 的元素和无空值的 Array 返回明确错误，
   可改用字段级接口。
-- 报告最多 65536 位，描述符最多 65536 字节，4096 字段/集合、64 层栈，其他限额见 README。
+- 报告最多 65536 位，描述符最多 65536 字节，4096 字段/集合、64 层栈，其他限额见 [支持范围与边界](limits.md)。
 - 当前不操作驱动、切换 Boot Protocol、枚举原生设备或发送实际 Output/Feature；
   这些传输功能处于明确规划阶段，核心可提供所需编码数据。
 - 既有真实描述符与 Xbox Input 验收不代表新生成/编码功能已通过更多硬件验收。

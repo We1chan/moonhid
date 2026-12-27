@@ -55,7 +55,7 @@ Physical 范围同理；Minimum ≥ 0 而 Maximum 为负的反向范围返回 `i
 `TUD_HID_REPORT_DESC_CONSUMER()`、`TUD_HID_REPORT_DESC_GENERIC_INOUT(64)` 的展开结果逐字节相同。
 这两个模板及其测试数据按 MIT 许可保留 TinyUSB 版权声明，提交、许可全文和涉及文件见
 [第三方材料声明](../THIRD_PARTY_NOTICES.md#1-tinyusb-hid-描述符宏mit)。
-五个模板的 lint 结果均为空。README 的可执行示例演示生成 LED 描述符、
+五个模板的 lint 结果均为空。[可执行示例](../src/EXAMPLES.mbt.md)演示生成 LED 描述符、
 编码 Output、按 Usage 查询并修改 Caps Lock。
 
 `serialize_items(parse_items(bytes))` 保留短项原始宽度、零长度项、长项和保留项的数据。
