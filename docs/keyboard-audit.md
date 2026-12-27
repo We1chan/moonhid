@@ -1,6 +1,6 @@
 # 十二月键盘验收与复现
 
-核对日期为 2026-12-20。使用 GitHub 源码和[固定工具链](../toolchain.json)。键盘追踪器自 0.6.5 起随 Mooncakes 与 GitHub Release 发布；独立应用只在仓库中提供，不发布到 Mooncakes。无需真实设备即可走完前两组检查。
+核对日期为 2026-12-20。使用当时的 GitHub 源码和[0.6.5 固定工具链](https://github.com/We1chan/moonhid/blob/v0.6.5/toolchain.json)。键盘追踪器自 0.6.5 起随 Mooncakes 与 GitHub Release 发布；独立应用只在仓库中提供，不发布到 Mooncakes。无需真实设备即可走完前两组检查。
 
 ## 先看结果
 
