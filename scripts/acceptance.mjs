@@ -49,7 +49,7 @@ export async function runSteps(steps, { cwd = root, env = process.env, logDirect
   await mkdir(logDirectory, { recursive: true });
   const results = [];
   for (const [index, step] of steps.entries()) {
-    const { id, name, command, args = [], required = true, needs = [], skipReason } = step;
+    const { id, name, command, args = [], required = true, needs = [], skipReason, validate } = step;
     const blocked = needs.filter(id => results.find(result => result.id === id)?.status !== 'PASS');
     const reason = skipReason || (blocked.length ? `前置步骤未通过：${blocked.join(', ')}` : null);
     if (reason) {
@@ -59,9 +59,11 @@ export async function runSteps(steps, { cwd = root, env = process.env, logDirect
     }
     const start = performance.now();
     const result = await execute(command, args, { cwd, env });
+    const error = result.code === 0 && validate?.(result.output);
+    if (error) result.output += '\n' + error + '\n';
     const log = join(logDirectory, `${String(index + 1).padStart(2, '0')}-${id}.log`);
     await writeFile(log, result.output);
-    results.push({ id, name, required, status: result.code === 0 ? 'PASS' : 'FAIL',
+    results.push({ id, name, required, status: result.code === 0 && !error ? 'PASS' : 'FAIL',
       duration_ms: Math.round(performance.now() - start), command: [command, ...args],
       exit_code: result.code, signal: result.signal ?? null, log,
       output_tail: result.output.slice(-3000) });
@@ -72,16 +74,25 @@ export async function runSteps(steps, { cwd = root, env = process.env, logDirect
 
 export const acceptanceFailed = results => results.some(result => result.status === 'FAIL' || (result.required && result.status !== 'PASS'));
 
-// MoonBit 1.0.0-rc1 builds its Windows native runtime only with MSVC. moon uses an explicit
-// MOON_CC, cl.exe on PATH, or an installation found by vswhere; otherwise it falls back to a
-// system cc such as MinGW gcc, which the runtime rejects with `#error`. Mirror that discovery.
+// Check moonc, not the date-based version of the moon build tool.
+export function validateMoonc(output) {
+  const match = /^moonc\s+v?(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?(?=\+|\s|$)/m.exec(output);
+  if (!match) return '无法识别 moonc 版本，请检查 moon version --all 的输出。';
+  const [, major, minor, patch, rc] = match;
+  if (+major < 1 || (+major === 1 && +minor === 0 && +patch === 0 && rc !== undefined && +rc < 3)) {
+    return '验收需要 moonc 1.0.0-rc3 或更高版本，请按 toolchain.json 安装。';
+  }
+}
+
+// The Windows native runtime needs MSVC and the Windows SDK. A standalone
+// cl.exe on PATH can require an explicit MOON_CC and a developer shell.
 export async function windowsNativeSkipReason({ platform = process.platform, arch = process.arch, env = process.env, find = executable, query = probe } = {}) {
   if (platform !== 'win32' || env.MOON_CC) return null;
   if (await find(['cl'], env)) return null;
   const vswhere = join(env['ProgramFiles(x86)'] ?? 'C:/Program Files (x86)', 'Microsoft Visual Studio/Installer/vswhere.exe');
   const component = `Microsoft.VisualStudio.Component.VC.Tools.${arch === 'arm64' ? 'ARM64' : 'x86.x64'}`;
   if (query(vswhere, ['-latest', '-products', '*', '-requires', component, '-property', 'installationPath'], env)) return null;
-  return 'Windows 上 MoonBit 1.0.0-rc1 的 native 后端只支持 MSVC（Build Tools 的 C++ 工具与 Windows SDK），未检测到 MSVC；MinGW/MSYS2 gcc 不受支持。'
+  return 'Windows 上 MoonBit 的 native 后端需要 MSVC（Build Tools 的 C++ 工具与 Windows SDK），未检测到 MSVC。MinGW/MSYS2 gcc 不受支持。'
     + '已跳过 native 测试、native CLI 和编码对照；安装 MSVC 或设置 MOON_CC 后可重跑完整验收。';
 }
 
@@ -116,7 +127,7 @@ async function main() {
   const moonStep = (id, name, args, extra = {}) => ({ id, name, command: moon ?? 'moon', args, needs: ['toolchain'], ...extra });
   const nativeSkip = quick ? null : await windowsNativeSkipReason({ env });
   const optionalNative = quick ? '--quick 仅检查 wasm/js；完整运行请去掉 --quick。'
-    : nativeSkip ? 'Windows 未检测到 MSVC，rc1 的 native 不支持 MinGW gcc；原因见本次输出开头或报告 native_skip_reason。' : null;
+    : nativeSkip ? 'Windows 未检测到 MSVC。原因见本次输出开头或报告 native_skip_reason。' : null;
   const optionalHid = hidTools === expected.hid_tools ? null : `需要 Python 与 hid-tools ${expected.hid_tools}；设置 PYTHON 后执行 python -m pip install hid-tools==${expected.hid_tools}。`;
   const checks = quick ? [
     moonStep('check-wasm', '无警告检查 wasm', ['check', '--target', 'wasm', '--deny-warn']),
@@ -131,7 +142,7 @@ async function main() {
   ] : [moonStep('test-all', '四后端测试', ['test', '--target', 'all'])];
   const steps = [
     { id: 'node', name: 'Node 版本', command: process.execPath, args: ['-e', 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1);console.log(process.version)'] },
-    { id: 'toolchain', name: 'MoonBit 工具链', command: moon ?? 'moon', args: ['version', '--all'] },
+    { id: 'toolchain', name: 'MoonBit 工具链', command: moon ?? 'moon', args: ['version', '--all'], validate: validateMoonc },
     nodeStep('readme', 'README 与文档链接', 'sync-readme.mjs', ['--check']),
     nodeStep('facts', '文档事实确认', 'check-acceptance-docs.mjs'),
     nodeStep('notices', '第三方声明', 'check-notices.mjs'),

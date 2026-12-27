@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { runSteps, acceptanceFailed, windowsNativeSkipReason } from './acceptance.mjs';
+import { runSteps, acceptanceFailed, validateMoonc, windowsNativeSkipReason } from './acceptance.mjs';
+
+for (const version of ['0.10.20', '1.0.0-rc1', '1.0.0-rc2']) {
+  assert.match(validateMoonc(`moon 0.1.20261218\r\nmoonc v${version}+abcdef (2026-12-22)`), /1\.0\.0-rc3/);
+}
+for (const version of ['1.0.0-rc3+59b6157b9', '1.0.0-rc10', '1.0.0', '1.0.1', '1.1.0-rc1', '2.0.0']) {
+  assert.equal(validateMoonc(`moonc v${version}\n`), undefined);
+}
+assert.match(validateMoonc('moon 0.1.20261218'), /无法识别/);
 
 // Windows native detection mirrors moon: MOON_CC, cl.exe on PATH, then vswhere.
 {
@@ -27,8 +35,12 @@ try {
     { id: 'dependent', name: 'Must not run', command: 'missing-executable', needs: ['failure'] },
     { id: 'optional', name: 'Missing optional dependency', required: false, skipReason: 'install dependency' },
     { id: 'missing', name: 'Missing executable', command: join(scratch, 'missing.exe'), required: false },
+    { id: 'old', name: 'Old compiler', command: process.execPath, args: ['-e', 'console.log("moonc v1.0.0-rc2")'], validate: validateMoonc },
+    { id: 'blocked', name: 'Needs RC3', command: 'missing-executable', needs: ['old'] },
   ], { cwd: scratch, logDirectory: join(scratch, 'logs') });
-  assert.deepEqual(results.map(result => result.status), ['PASS', 'FAIL', 'SKIP', 'SKIP', 'FAIL']);
+  assert.deepEqual(results.map(result => result.status), ['PASS', 'FAIL', 'SKIP', 'SKIP', 'FAIL', 'FAIL', 'SKIP']);
+  assert.equal(results[5].exit_code, 0);
+  assert.match(results[5].output_tail, /1\.0\.0-rc3/);
   assert.equal(await readFile(results[0].log, 'utf8'), '值 with spaces; $literal');
   assert.equal(results[1].exit_code, 7);
   assert.match(results[1].output_tail, /deliberate failure/);

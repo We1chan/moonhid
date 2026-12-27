@@ -43,7 +43,7 @@ node scripts/verify-registry.mjs
 node scripts/check-public-docs.mjs --urls docs/acceptance-urls.txt
 ```
 
-注册表验收在仓库外新建项目，实际安装 0.6.5 并运行 [17 项公开 API 测试](registry-0.6.5-test.mbt.txt)，
+注册表验收在仓库外新建项目，实际安装 0.6.5 并运行 [17 项公开 API 测试](https://github.com/We1chan/moonhid/blob/v0.6.5/docs/registry-0.6.5-test.mbt.txt)，
 其中两项覆盖本版新增的键盘诊断和共用按键读写。测试在四后端检查功能，并将源码、README、LICENSE、NOTICE 和第三方声明与发布标签逐文件比较。
 机器记录默认写入 `docs/registry-0.6.5-validation.json`。
 

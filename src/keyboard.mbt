@@ -25,10 +25,10 @@ pub struct KeyboardFrame {
 
 ///|
 /// Separate history for each Input report ID. Create one per device stream.
-pub struct KeyboardTracker {
-  priv layout : Layout
-  priv strict : Bool
-  priv previous : Map[Int32, Array[Int32]?]
+struct KeyboardTracker {
+  layout : Layout
+  strict : Bool
+  previous : Map[Int32, Array[Int32]?]
 }
 
 ///|

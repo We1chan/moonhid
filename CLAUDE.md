@@ -72,7 +72,7 @@ Cross-cutting invariants:
 - Size limits (descriptor 65536 B, 4096 fields, 1..32 bits/integer or opaque Variable fields, at most 65536 values/field within 65536 bits/report, 1024 Usage spans, 4096 collections, stack depth 64) are enforced in `compile_descriptor`. `report_length` re-checks them because callers can build `Layout` values by hand.
 - JSON v2 (`docs/json-v2.md`) is versioned. An incompatible change to fields or semantics must bump `schema_version`. Encode `Int64` with `number64` (`Json::number`), because the default `ToJson` emits strings.
 - Use `Json(value)` for primitive JSON conversions. Direct `.to_json()` calls have been deprecated since the 0.10.15 toolchain and fail `--deny-warn`. Keep explicit numeric `number64` conversion for HID Int64 values.
-- The November competition requires moonc 1.0.0-rc1 or later. Run formatting, interface generation and tests with the version pinned in `toolchain.json`.
+- The December competition requires moonc 1.0.0-rc3 or later. Run formatting, interface generation and tests with the version pinned in `toolchain.json`.
 
 **Other packages:**
 - `src/examples/`: synthetic mouse, keyboard and gamepad `Fixture`s shared by `cmd/main`, `browser`, the tests and the web UI. `scripts/test-web.mjs` asserts the fixture names and their order. The keyboard LED output report `03` is hard-coded in `src/browser/bridge.mbt` `examples_json`, not stored in `Fixture`. The toplevel `examples/` directory holds device data and firmware CI examples.

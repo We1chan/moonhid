@@ -24,7 +24,7 @@ const directory = await mkdtemp(join(tmpdir(), `moonhid-registry-${version}-`));
 assert.ok(!resolve(directory).startsWith(resolve(root)), 'Registry project must be outside repository.');
 await writeFile(join(directory, 'moon.mod'), `name = "installcheck/moonhid-${version.replaceAll('.', '')}"\nversion = "0.0.0"\npreferred_target = "wasm"\n`);
 await writeFile(join(directory, 'moon.pkg'), `import {\n  "${moduleName}" @moonhid,\n  "${moduleName}/examples",\n  "${moduleName}/transport",\n} for "test"\n`);
-await writeFile(join(directory, 'verify_test.mbt'), await readFile(join(root, `docs/registry-${version}-test.mbt.txt`)));
+await writeFile(join(directory, 'verify_test.mbt'), await readFile(join(root, 'docs/registry-api-test.mbt.txt')));
 const commands = [];
 const moon = process.env.MOON_BIN ?? 'moon';
 const run = args => {
@@ -46,7 +46,10 @@ assert.ok(!/\bpath\s*[:=]/.test(consumerMetadata), 'Local path override is forbi
 run(['check', '--target', 'all', '--deny-warn']);
 const output = run(['test', 'verify_test.mbt', '--target', 'all']);
 const tests = Object.fromEntries([...output.matchAll(/Total tests: (\d+), passed: (\d+), failed: (\d+)\. \[([^\]]+)\]/g)].map(([, total, passed, failed, target]) => [target, { total: Number(total), passed: Number(passed), failed: Number(failed) }]));
-for (const target of ['wasm', 'wasm-gc', 'js', 'native']) assert.ok(tests[target]?.total >= 14 && tests[target].failed === 0, `Missing/failed ${target} API verification`);
+for (const target of ['wasm', 'wasm-gc', 'js', 'native']) {
+  const result = tests[target];
+  assert.ok(result?.total >= 18 && result.passed === result.total && result.failed === 0, `Missing/failed ${target} API verification`);
+}
 const paths = git(['ls-tree', '-r', '--name-only', '-z', commit, '--', 'moon.mod', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'src']).toString().split('\0').filter(Boolean);
 const sha = data => createHash('sha256').update(data).digest('hex');
 const lf = data => data.toString('utf8').replaceAll('\r\n', '\n');
