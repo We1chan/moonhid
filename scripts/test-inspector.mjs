@@ -51,7 +51,7 @@ try {
   });
   chrome = spawn(chromeBin, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { detached: process.platform !== 'win32', stdio: ['ignore', 'ignore', 'pipe'] });
   const endpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Chrome startup timed out')), 15000);
+    const timer = setTimeout(() => reject(new Error('Chrome startup timed out')), 60000);
     let log = '';
     chrome.stderr.on('data', bytes => {
       log += bytes;
