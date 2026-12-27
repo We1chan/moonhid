@@ -27,7 +27,7 @@ fn installed_report(
 }
 
 ///|
-test "installed 0.6.5 Buffered Bytes in all directions and JSON" {
+test "installed Buffered Bytes in all directions and JSON" {
   let descriptor = installed_bytes(
     @moonhid.parse_hex(
       "06 00 ff 09 01 a1 01 85 05 15 00 25 01 75 08 95 04 09 02 82 42 01 09 03 92 42 01 09 04 b2 42 01 c0",
@@ -75,7 +75,7 @@ test "installed 0.6.5 Buffered Bytes in all directions and JSON" {
 }
 
 ///|
-test "installed 0.6.5 buffered edits preserve neighboring bits and Usage access" {
+test "installed buffered edits preserve neighboring bits and Usage access" {
   let layout = installed_layout(
     installed_bytes(
       @moonhid.parse_hex(
@@ -144,7 +144,7 @@ test "installed 0.6.5 buffered edits preserve neighboring bits and Usage access"
 }
 
 ///|
-test "installed 0.6.5 buffered widths alignment and resource limits" {
+test "installed buffered widths alignment and resource limits" {
   for (size, count) in [(1, 16), (4, 4), (16, 1), (40, 2)] {
     let descriptor = installed_bytes(
       @moonhid.DescriptorBuilder::new()
@@ -194,7 +194,7 @@ test "installed 0.6.5 buffered widths alignment and resource limits" {
 }
 
 ///|
-test "installed 0.6.5 templates, serialization, lint and JSON v2" {
+test "installed templates, serialization, lint and JSON v2" {
   let keyboard = installed_bytes(@examples.keyboard_descriptor())
   assert_eq(
     keyboard,
@@ -229,7 +229,7 @@ test "installed 0.6.5 templates, serialization, lint and JSON v2" {
 }
 
 ///|
-test "installed 0.6.5 report directory and keyboard Usage access" {
+test "installed report directory and keyboard Usage access" {
   let layout = installed_layout(
     installed_bytes(@examples.keyboard_descriptor()),
   )
@@ -277,7 +277,7 @@ test "installed 0.6.5 report directory and keyboard Usage access" {
 }
 
 ///|
-test "installed 0.6.5 LED encoding and field edits preserve padding" {
+test "installed LED encoding and field edits preserve padding" {
   let layout = installed_layout(
     installed_bytes(@examples.keyboard_descriptor()),
   )
@@ -336,7 +336,7 @@ test "installed 0.6.5 LED encoding and field edits preserve padding" {
 }
 
 ///|
-test "installed 0.6.5 three report directions and multiple IDs" {
+test "installed three report directions and multiple IDs" {
   let layout = installed_layout(
     installed_bytes(
       @moonhid.parse_hex(
@@ -370,7 +370,7 @@ test "installed 0.6.5 three report directions and multiple IDs" {
 }
 
 ///|
-test "installed 0.6.5 builder, Null initialization and physical angles" {
+test "installed builder, Null initialization and physical angles" {
   let descriptor = installed_bytes(
     @moonhid.DescriptorBuilder::new()
     .usage_page(1)
@@ -419,7 +419,7 @@ test "installed 0.6.5 builder, Null initialization and physical angles" {
 }
 
 ///|
-test "installed 0.6.5 wide Raw Feature report" {
+test "installed wide Raw Feature report" {
   let descriptor = installed_bytes(
     @moonhid.DescriptorBuilder::new()
     .usage_page(0xff00)
@@ -456,7 +456,7 @@ test "installed 0.6.5 wide Raw Feature report" {
 }
 
 ///|
-test "installed 0.6.5 declaration byte roundtrip and independent signed encoding" {
+test "installed declaration byte roundtrip and independent signed encoding" {
   let text = "{\"version\":1,\"items\":[{\"usage_page\":1},{\"logical_range\":[-127,127]},{\"report_size\":8},{\"report_count\":1},{\"usage\":48},{\"input\":[\"data\",\"variable\",\"relative\"]}]}"
   let descriptor = installed_bytes(@moonhid.descriptor_from_declaration(text))
   assert_eq(
@@ -488,7 +488,7 @@ test "installed 0.6.5 declaration byte roundtrip and independent signed encoding
 }
 
 ///|
-test "installed 0.6.5 declaration diagnostics are stable" {
+test "installed declaration diagnostics are stable" {
   assert_true(
     @moonhid.descriptor_from_declaration("{")
     is Err({ code: "declaration_json", .. }),
@@ -508,7 +508,7 @@ test "installed 0.6.5 declaration diagnostics are stable" {
 }
 
 ///|
-test "installed 0.6.5 HIDAPI framing preserves bytes in all directions" {
+test "installed HIDAPI framing preserves bytes in all directions" {
   let keyboard = installed_layout(
     installed_bytes(@examples.keyboard_descriptor()),
   )
@@ -540,7 +540,7 @@ test "installed 0.6.5 HIDAPI framing preserves bytes in all directions" {
 }
 
 ///|
-test "installed 0.6.5 WebHID framing validates IDs and length" {
+test "installed WebHID framing validates IDs and length" {
   let device = installed_layout(
     installed_bytes(@moonhid.parse_hex("85 07 75 08 95 01 81 02")),
   )
@@ -576,7 +576,7 @@ test "installed 0.6.5 WebHID framing validates IDs and length" {
 }
 
 ///|
-test "installed 0.6.5 four scenarios have fixed usable output" {
+test "installed four scenarios have fixed usable output" {
   let lines = @examples.scenario_lines()
   assert_eq(lines.length(), 21)
   assert_eq(lines[0], "1. 键盘")
@@ -588,7 +588,7 @@ test "installed 0.6.5 four scenarios have fixed usable output" {
 }
 
 ///|
-test "installed 0.6.5 keeps 0.6.4 late Usage Page, Array empty/multi-field and declaration fixes" {
+test "installed keeps 0.6.4 late Usage Page, Array empty/multi-field and declaration fixes" {
   // Late Usage Page keyboard descriptor (HID 1.11 §6.2.2.8).
   let late_kb = installed_layout(
     installed_bytes(
@@ -669,7 +669,7 @@ fn installed_frame(
 }
 
 ///|
-test "installed 0.6.5 KeyboardTracker separates rollover, missing keys and recovery per ID" {
+test "installed KeyboardTracker separates rollover, missing keys and recovery per ID" {
   let boot = installed_layout(
     installed_bytes(
       @moonhid.parse_hex(
@@ -737,7 +737,7 @@ test "installed 0.6.5 KeyboardTracker separates rollover, missing keys and recov
 }
 
 ///|
-test "installed 0.6.5 shared switch/Array keys and strict mapped empties" {
+test "installed shared switch/Array keys and strict mapped empties" {
   // Left Shift is both a bitmap switch and an Array selector.
   let shared = installed_layout(
     installed_bytes(
@@ -784,4 +784,30 @@ test "installed 0.6.5 shared switch/Array keys and strict mapped empties" {
   )
   assert_eq(up, b"\x01")
   assert_eq(installed_frame(strict, up).released, [4])
+}
+
+///|
+test "client can name, construct and reuse both opaque types" {
+  let builder : @moonhid.DescriptorBuilder = @moonhid.DescriptorBuilder::new()
+  let raw = installed_bytes(
+    builder
+    .usage_page(7)
+    .usage_range(0, 101)
+    .logical_range(0L, 101L)
+    .report_size(8)
+    .report_count(1)
+    .input(0)
+    .build(),
+  )
+  let tracker : @moonhid.KeyboardTracker = @moonhid.KeyboardTracker::new(
+    installed_layout(raw),
+    strict=true,
+  )
+  assert_eq(installed_frame(tracker, b"\x00").state, "baseline")
+  assert_eq(installed_frame(tracker, b"\x04").pressed, [4])
+  tracker.reset()
+  let fresh = installed_frame(tracker, b"\x06")
+  assert_eq(fresh.state, "baseline")
+  assert_eq(fresh.keys, Some([6]))
+  assert_true(fresh.released.is_empty())
 }
