@@ -23,7 +23,7 @@ You can browse and install extra skills here:
 - Run commands from the repository root. Commands taking a filesystem path
   need the `src/` prefix, for example `moon run src/cmd/main` and
   `moon test src/layout_test.mbt`. `src/README.mbt.md` contains executable
-  documentation examples; the toplevel `README.md` links to it.
+  documentation examples, and `src/EXAMPLES.mbt.md` holds the longer ones; the toplevel `README.md` links to it.
 
 ## Coding convention
 

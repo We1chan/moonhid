@@ -132,7 +132,7 @@ Delimiter 采用已记录的 Linux 优选分支规则，备选组保留为元数
 核心不处理 USB 枚举、传输、Get/Set Report 请求、Boot Protocol 切换或独立 Physical Descriptor。
 
 固定字节预期、三方向与多 ID、无 ID、混合字段、字段修改、位序与资源边界由
-`src/buffered_test.mbt`、README 可执行示例和固定种子模糊测试覆盖；
+`src/buffered_test.mbt`、[可执行示例](../src/EXAMPLES.mbt.md)和固定种子模糊测试覆盖；
 CLI、bridge 与 headless Chrome 另验证公开入口，结果见 [本次验收](buffered-bytes-validation.md)。
 既有七份真实描述符及 hid-tools 对照继续作为布局回归；它们不构成 Buffered Bytes 实机验收或完整协议认证。
 其中真实设备包含的超宽普通字段只证明本库可以保留其布局与原始位，不改变上述标准范围。

@@ -29,7 +29,7 @@ Item 的 `type_code` 是 HID 原始值：Main=0、Global=1、Local=2、Reserved=
 Collection 对象含 `descriptor_offset`、`end_offset`（对应 End Collection 的字节位置）、
 `collection_type`、`usage`、`parent_index`。根集合的 `parent_index` 为 `null`。
 Usage 为 `{ "page": integer, "id": integer }`；缺少 Usage 时为 `null`。
-所有索引从 0 开始；数组长度、位宽等限制见 README。
+所有索引从 0 开始；数组长度、位宽等限制见 [支持范围与边界](limits.md)。
 
 字段含 `descriptor_offset`、`kind`、`report_id`、`bit_offset`、`bit_size`、`count`、
 `flags`、`logical_min`、`logical_max`、`usages` 以及以下元数据：

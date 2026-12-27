@@ -121,7 +121,7 @@ String/Designator 和 Unit 中保留的信息不等于已实现全部上层语�
 | Collection、Global 栈深度 | 各 64 |
 | 每个方向/ID 报告 | 65536 位 |
 | 普通整数元素 / Array 元素 | 1..32 位 |
-| Usage、String、Designator 区间 | 每类限额见 README；Usage 优选/备选合计 1024 段 |
+| Usage、String、Designator 区间 | 每类限额见 [支持范围与边界](limits.md)；Usage 优选/备选合计 1024 段 |
 
 区间不展开成海量 Usage：一个区间即可表示同页的全部 65536 个 ID，查询按索引定位。
 总报告位数限制进一步约束元素数和原始字节分配。手工构造的 Layout 也必须经过长度/布局校验，不能绕过限制。
