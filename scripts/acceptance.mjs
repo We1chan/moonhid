@@ -84,15 +84,18 @@ export function validateMoonc(output) {
   }
 }
 
-// The Windows native runtime needs MSVC and the Windows SDK. A standalone
-// cl.exe on PATH can require an explicit MOON_CC and a developer shell.
+// The Windows native runtime needs MSVC and the Windows SDK. Like moon, use
+// cl.exe from PATH only in a Visual Studio developer shell for this
+// architecture. Otherwise moon ignores it and falls back to cc/gcc/clang.
 export async function windowsNativeSkipReason({ platform = process.platform, arch = process.arch, env = process.env, find = executable, query = probe } = {}) {
   if (platform !== 'win32' || env.MOON_CC) return null;
-  if (await find(['cl'], env)) return null;
+  const cl = await find(['cl'], env);
+  if (cl && env.VCINSTALLDIR && (env.VSCMD_ARG_TGT_ARCH ?? arch) === arch) return null;
   const vswhere = join(env['ProgramFiles(x86)'] ?? 'C:/Program Files (x86)', 'Microsoft Visual Studio/Installer/vswhere.exe');
   const component = `Microsoft.VisualStudio.Component.VC.Tools.${arch === 'arm64' ? 'ARM64' : 'x86.x64'}`;
   if (query(vswhere, ['-latest', '-products', '*', '-requires', component, '-property', 'installationPath'], env)) return null;
   return 'Windows 上 MoonBit 的 native 后端需要 MSVC（Build Tools 的 C++ 工具与 Windows SDK），未检测到 MSVC。MinGW/MSYS2 gcc 不受支持。'
+    + (cl ? `PATH 中有 ${cl}，但当前不是对应架构的 Visual Studio 开发者终端，moon 不会使用它；请改用开发者终端，或在配置好 INCLUDE、LIB 后把 MOON_CC 设为该路径。` : '')
     + '已跳过 native 测试、native CLI 和编码对照；安装 MSVC 或设置 MOON_CC 后可重跑完整验收。';
 }
 

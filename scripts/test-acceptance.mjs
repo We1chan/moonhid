@@ -12,7 +12,7 @@ for (const version of ['1.0.0-rc3+59b6157b9', '1.0.0-rc10', '1.0.0', '1.0.1', '1
 }
 assert.match(validateMoonc('moon 0.1.20261218'), /无法识别/);
 
-// Windows native detection mirrors moon: MOON_CC, cl.exe on PATH, then vswhere.
+// Windows native detection mirrors moon: MOON_CC, a developer shell, then vswhere.
 {
   const queried = [];
   const none = { find: async () => null, query: (command, args) => { queried.push(args); return ''; } };
@@ -23,7 +23,13 @@ assert.match(validateMoonc('moon 0.1.20261218'), /无法识别/);
   await windowsNativeSkipReason({ platform: 'win32', arch: 'arm64', env: {}, ...none });
   assert.ok(queried.at(-1).includes('Microsoft.VisualStudio.Component.VC.Tools.ARM64'));
   assert.equal(await windowsNativeSkipReason({ platform: 'win32', env: { MOON_CC: 'cl.exe' }, ...none }), null);
-  assert.equal(await windowsNativeSkipReason({ platform: 'win32', env: {}, ...none, find: async names => names.includes('cl') ? 'C:/VC/cl.exe' : null }), null);
+  const cl = { ...none, platform: 'win32', arch: 'x64', find: async names => names.includes('cl') ? 'C:/VC/cl.exe' : null };
+  assert.equal(await windowsNativeSkipReason({ ...cl, env: { VCINSTALLDIR: 'C:/VC/' } }), null);
+  assert.equal(await windowsNativeSkipReason({ ...cl, env: { VCINSTALLDIR: 'C:/VC/', VSCMD_ARG_TGT_ARCH: 'x64' } }), null);
+  // moon ignores a bare cl.exe on PATH (for example from CUDA) and picks gcc.
+  assert.match(await windowsNativeSkipReason({ ...cl, env: {} }), /C:\/VC\/cl\.exe.*MOON_CC/s);
+  assert.match(await windowsNativeSkipReason({ ...cl, env: { VCINSTALLDIR: 'C:/VC/', VSCMD_ARG_TGT_ARCH: 'x86' } }), /C:\/VC\/cl\.exe/);
+  assert.match(await windowsNativeSkipReason({ ...none, platform: 'win32', arch: 'x64', env: { VCINSTALLDIR: 'C:/VC/' } }), /MSVC/);
   assert.equal(await windowsNativeSkipReason({ platform: 'win32', env: {}, ...none, query: () => 'C:\\Program Files\\Microsoft Visual Studio\\2022\\BuildTools' }), null);
 }
 
