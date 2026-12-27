@@ -2,6 +2,7 @@
 
 各版本的完整说明、安装方式与验收记录见对应的发布说明，附件见 [GitHub Releases](https://github.com/We1chan/moonhid/releases)。
 
+- [0.6.7](release-0.6.7.md)：精简 README，新增可执行示例页，修正验收脚本在 Windows 上对 MSVC 的检测。库代码与公开接口和 0.6.6 相同。
 - [0.6.6](release-0.6.6.md)：使用 MoonBit 1.0.0-rc3 构建。构建器与键盘追踪器改用不透明类型，构造函数与方法签名保持不变。
 - [0.6.5](release-0.6.5.md)：新增 `KeyboardTracker` 键盘逐帧诊断：按 Report ID 跟踪按下、保持、释放和错误恢复，区分键盘故障与真实缺键。CLI `replay --keyboard` 和网页检查器复用同一实现。本版还修复了位图与 Array 共用按键的读写和键盘空槽选择。已有公开接口不变。
 - [0.6.4](release-0.6.4.md)：修复 HID 1.11 描述符局部项解析、Array 空选择器与多数组 Usage 读写、结构化声明校验、网页检查器标注/元素点击，并将 `src/browser` 迁移至 `pkgtype(kind: "foreign_library")` + `#export_name(...)` 以兼容最新 `moonc`；库接口与 0.6.0 相同。

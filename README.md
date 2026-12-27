@@ -11,7 +11,7 @@ MoonHID 把描述符编译成可复用的字段布局，之后可以直接按“
 核心为纯 MoonBit，支持 wasm / wasm-gc / JS / native 四种后端，运行时不依赖 USB 权限、真实设备或网络服务。
 
 - **在线试用**：[浏览器检查器](https://we1chan.github.io/moonhid/) 直接运行 MoonBit 编译的 JS 模块，粘贴描述符即可查看字段布局并解码报告。
-- **安装**：`moon add We1chan/moonhid@0.6.6`，见 [安装](#安装) 与 [API 示例](#api-示例)。
+- **安装**：`moon add We1chan/moonhid@0.6.7`，见 [安装](#安装) 与 [API 示例](#api-示例)。
 - **协议范围**：[HID 1.11 兼容目标](#hid-111-兼容目标) 与 [完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)。
 - **一键验收**：在仓库根目录运行 `moon update`，再运行 `node scripts/acceptance.mjs`（快速模式加 `--quick`），见 [验收说明](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md)。
 - **十二月新增**：[键盘固件诊断](#十二月新增键盘固件诊断)，区分真实缺键与键盘溢出。
@@ -42,7 +42,7 @@ Buffered Bytes 从 **0.5.0** 提供；0.4.0 不含此支持。报名补充说明
 安装已发布的稳定版时，在现有 MoonBit 模块目录中执行以下命令。
 
 ```sh
-moon add We1chan/moonhid@0.6.6
+moon add We1chan/moonhid@0.6.7
 ```
 
 在使用库的包的 `moon.pkg` 中声明导入，别名与下方 API 示例一致：
@@ -55,7 +55,7 @@ import {
 
 若只在 blackbox 测试中调用，导入声明后加 `for "test"`。
 
-0.6.6 使用 MoonBit 1.0.0-rc3 构建，见 [0.6.6 发布说明](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.6.md)；历史版本与升级注意事项见 [版本变更](https://github.com/We1chan/moonhid/blob/main/docs/changelog.md)。
+0.6.7 使用 MoonBit 1.0.0-rc3 构建，库代码与 0.6.6 相同，见 [0.6.7 发布说明](https://github.com/We1chan/moonhid/blob/main/docs/release-0.6.7.md)；历史版本与升级注意事项见 [版本变更](https://github.com/We1chan/moonhid/blob/main/docs/changelog.md)。
 
 ## API 示例
 
@@ -335,7 +335,7 @@ node scripts/sync-readme.mjs --check
 | 5. 持续集成 | [CI](https://github.com/We1chan/moonhid/actions/workflows/ci.yml) 在 wasm、wasm-gc、js、native 上执行 `moon check --deny-warn`、`moon build`、`moon test`，并检查格式、公开接口、CLI、网页和 hid-tools 对照；[Windows 工作流](https://github.com/We1chan/moonhid/actions/workflows/windows.yml) 以 CRLF 检出运行快速验收和 MSVC 完整验收 |
 | 6. 可运行示例 | `moon run src/cmd/main` 解码鼠标、键盘、手柄样例，`moon run src/cmd/scenarios` 运行四场景；本页 `mbt check` 代码块作为测试执行。[四场景示例](https://github.com/We1chan/moonhid/blob/main/docs/scenarios.md)、[示例数据](https://github.com/We1chan/moonhid/tree/main/examples) |
 | 7. 完整测试 | 148 个 MoonBit 测试在四后端运行，覆盖 HEX、条目、布局、解码、编码、Usage 访问、lint、构建器、声明、资源上限、模糊输入和七份真实描述符；Node 脚本测试 CLI、浏览器桥接与离线包，hid-tools 独立对照布局和编解码。[完整报告案例](https://github.com/We1chan/moonhid/blob/main/docs/report-cases.md)、[模糊测试](https://github.com/We1chan/moonhid/blob/main/docs/fuzz-validation.md) |
-| 8. 发布到 mooncakes.io | [Mooncakes 0.6.6](https://mooncakes.io/docs/We1chan/moonhid@0.6.6) 使用 RC3。注册表复测从仓库外安装，四个后端各运行 18 项公开 API 测试。[复现步骤](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md#mooncakes-安装复测) |
+| 8. 发布到 mooncakes.io | [Mooncakes 0.6.7](https://mooncakes.io/docs/We1chan/moonhid@0.6.7) 使用 RC3。注册表复测从仓库外安装，四个后端各运行 18 项公开 API 测试。[复现步骤](https://github.com/We1chan/moonhid/blob/main/docs/acceptance.md#mooncakes-安装复测) |
 | 9. OSI 许可证 | Apache-2.0；核心按公开协议独立实现。TinyUSB 0.21.0 派生的两个模板及测试数据随附 MIT 许可全文与版权声明，实机数据注明采集来源。[LICENSE](https://github.com/We1chan/moonhid/blob/main/LICENSE)、[NOTICE](https://github.com/We1chan/moonhid/blob/main/NOTICE)、[第三方材料声明](https://github.com/We1chan/moonhid/blob/main/THIRD_PARTY_NOTICES.md)、[真实设备来源](https://github.com/We1chan/moonhid/blob/main/docs/real-devices.md) |
 
 AI 工具的分工、质量控制和纠错记录见 [AI 协作说明](https://github.com/We1chan/moonhid/blob/main/docs/ai-collaboration.md)。

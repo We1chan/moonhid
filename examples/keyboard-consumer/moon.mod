@@ -7,5 +7,5 @@ source = "src"
 license = "Apache-2.0"
 
 import {
-  "We1chan/moonhid@0.6.6",
+  "We1chan/moonhid@0.6.7",
 }

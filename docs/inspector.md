@@ -5,7 +5,7 @@
 操作示例见 [网页报告编辑](browser-editor.md)。描述符生成和按 Usage 编码还可通过库与 CLI 使用。
 
 直接打开 [在线检查器](https://we1chan.github.io/moonhid/)。
-[Release](https://github.com/We1chan/moonhid/releases/latest) 提供 0.6.6 离线包，含键盘诊断。从源码自行打包的步骤见[验收说明](acceptance.md)。
+[Release](https://github.com/We1chan/moonhid/releases/latest) 提供 0.6.7 离线包，含键盘诊断。从源码自行打包的步骤见[验收说明](acceptance.md)。
 解压后只需 Node.js 22+，Windows 双击 `start-inspector.cmd`，
 其他系统运行 `node scripts/serve-offline.mjs`，不需要 MoonBit 或 Python。
 
